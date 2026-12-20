@@ -69,7 +69,7 @@
   }
 
   // ---------- trips in and out of the vault ----------
-  const packTrip = (t) => ({ code: A().encodeTrip(t), name: t.name, created: t.created, note: t.note || "", audio: t.audio ? { id: t.audio.id, start: t.audio.start, dur: t.audio.dur || 0, mime: t.audio.mime || "audio/webm" } : null });
+  const packTrip = (t) => ({ code: A().encodeTrip(t), name: t.name, created: t.created, note: t.note || "", photos: A().photosOf(t), audio: t.audio ? { id: t.audio.id, start: t.audio.start, dur: t.audio.dur || 0, mime: t.audio.mime || "audio/webm" } : null });
   async function sealTrip(t, key) {
     const it = await seal(key, enc.encode(JSON.stringify(packTrip(t))));
     const old = M.items[t.id] || {};
@@ -79,6 +79,7 @@
     const o = JSON.parse(dec.decode(await open_(key, M.items[id])));
     const t = A().decodeTrip(o.code); t.id = id; t.name = o.name || t.name; t.created = o.created || t.created; delete t.shared; t.private = true;
     if (o.note) t.note = o.note; else delete t.note;
+    { const ph = A().photosOf({ photos: o.photos }); if (ph.length) t.photos = ph; else delete t.photos; }
     if (o.audio) t.audio = { ...o.audio, fetched: true };
     return t;
   }
@@ -283,9 +284,12 @@
       if (V.view !== "forgot") return;
       const when = st.readyAt ? new Date(st.readyAt).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
       let body = "";
-      if (st.state === "none") body = `<p class="note">We'll email <b>${esc(email)}</b> a link to confirm. After you confirm, there's a <b>7-day wait</b> for your safety, then you can set a new private password and your hidden trips open again.</p>
+      if (st.nextIn != null) V.nextAt = Date.now() + st.nextIn;
+      if (st.state === "none" && st.expired) body = `<p class="err">Your last reset link expired before it was used. Ask for a new one.</p>`; else body = "";
+      if (st.state === "none") body += `<p class="note">We'll email <b>${esc(email)}</b> a link to confirm. After you confirm, there's a <b>7-day wait</b> for your safety, then you can set a new private password and your hidden trips open again.</p>
         <div class="row"><button class="btn primary" id="pv-req" type="button">Email me a reset link</button><button class="btn" id="pv-back" type="button">Back</button></div>`;
       else if (st.state === "requested") body = `<p class="note">We sent a link to <b>${esc(email)}</b>. Open the email and tap <b>Confirm reset</b>. Then the 7-day wait starts.</p>
+        <p class="note">The link works for 24 hours${st.expiresIn ? " (until " + esc(new Date(Date.now() + st.expiresIn).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })) + ")" : ""}. Not in your inbox? Check the spam folder.</p>
         <div class="row"><button class="btn" id="pv-req" type="button">Send the email again</button><button class="btn danger" id="pv-cancel" type="button">Cancel reset</button><button class="btn" id="pv-x" type="button">Close</button></div>`;
       else if (st.state === "waiting") body = `<p class="note">Reset confirmed. You can set a new private password on <b>${esc(when)}</b>.</p><p class="note">Didn't ask for this? Cancel now and change your account password.</p>
         <div class="row"><button class="btn danger" id="pv-cancel" type="button">Cancel reset</button><button class="btn" id="pv-x" type="button">Close</button></div>`;
@@ -337,7 +341,13 @@
       show("code", { code, err: "", msg: "", afterCode: () => openVault(raw) });
     });
     if (V.view === "forgot") {
-      on("pv-req", async () => { try { await P.cloud.escrowRequest(); V.msg = "Email sent. Check your inbox (and spam)."; V.err = ""; } catch (e) { V.err = /no spare|not-found/i.test(String(e.code || e.message)) ? "Email reset isn't set up for these Hidden trips. Use your recovery code." : "Couldn't send the email. Check your internet."; } renderSheet(); });
+      cooldown($("pv-req"), V.nextAt);
+      on("pv-req", async () => { const b = $("pv-req"); if (b) b.disabled = true;
+        try { const r = await P.cloud.escrowRequest(); V.nextAt = Date.now() + (r && r.nextIn != null ? r.nextIn : 60000); V.msg = "Email sent. Check your inbox (and spam)."; V.err = ""; }
+        catch (e) { const c = String(e.code || "") + " " + String(e.message || "");
+          V.err = /resource-exhausted/i.test(c) ? (/today|tomorrow/i.test(c) ? "You've asked for this email too many times today. Try again tomorrow." : "Wait a minute before sending the email again.")
+            : /no spare|not-found/i.test(c) ? "Email reset isn't set up for these Hidden trips. Use your recovery code." : "Couldn't send the email. Check your internet."; V.msg = ""; }
+        renderSheet(); });
       on("pv-cancel", async () => { try { await P.cloud.escrowCancel(); V.msg = "Reset cancelled."; } catch (e) { V.err = "Couldn't cancel. Check your internet."; } renderSheet(); });
       on("pv-release", async () => {
         try { const b64 = await P.cloud.escrowRelease(); V.raw = fromB64(b64); show("newpw", { err: "", msg: "" }); }
@@ -346,6 +356,13 @@
     }
   }
   function err(m) { V.err = m; V.msg = ""; renderSheet(); }
+  // Countdown on a "send again" button: "Send again in 0:45", then it unlocks.
+  function cooldown(btn, until) {
+    if (!btn || !until) return; const label = btn.dataset.label || btn.textContent; btn.dataset.label = label;
+    const tick = () => { if (!btn.isConnected) return clearInterval(t); const left = Math.ceil((until - Date.now()) / 1000);
+      if (left <= 0) { btn.disabled = false; btn.textContent = label; return clearInterval(t); }
+      btn.disabled = true; btn.textContent = label.replace(/^Send the email again$|^Email me a reset link$/, "Send again") + " in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); };
+    const t = setInterval(tick, 1000); tick(); }
   function busyBtn() { const b = $("pv-go"); if (b) { b.disabled = true; b.textContent = "Please wait…"; } }
   function flash(m) { const n = $("importnote"); if (n) { n.className = "note"; n.textContent = m; } }
 

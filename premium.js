@@ -14,6 +14,14 @@
   const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch (e) {} };
   const A = () => window.WBApp;
   const $ = (id) => document.getElementById(id);
+  // "Send again" waits 60 seconds so people don't flood their inbox (and Firebase doesn't block them).
+  const WAIT = { verify: 0, reset: 0 };
+  function cooldown(btn, until) {
+    if (!btn || !until) return; const label = btn.dataset.label || btn.textContent; btn.dataset.label = label;
+    const tick = () => { if (!btn.isConnected) return clearInterval(t); const left = Math.ceil((until - Date.now()) / 1000);
+      if (left <= 0) { btn.disabled = false; btn.textContent = label; return clearInterval(t); }
+      btn.disabled = true; btn.textContent = (label === "Send reset link" ? "Send again" : label) + " in " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); };
+    const t = setInterval(tick, 1000); tick(); }
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? s + " s ago" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
   const myName = () => P.settings.name || (P.user && P.user.email ? P.user.email.split("@")[0] : "") || "Your family member";
@@ -25,7 +33,7 @@
     if (/weak-password/.test(c)) return "Use a password of at least 8 characters.";
     if (/invalid-email/.test(c)) return "That email address doesn't look right.";
     if (/network|Failed to fetch|offline/i.test(c)) return "No internet connection. Try again when you have data.";
-    if (/too-many-requests/.test(c)) return "Too many tries. Wait a few minutes and try again.";
+    if (/too-many-requests|resource-exhausted/.test(c)) return "Too many tries or emails. Wait a few minutes, then try again.";
     if (/requires-recent-login/.test(c)) return "Please sign in again, then try once more.";
     return "Something went wrong. Please try again.";
   };
@@ -101,7 +109,7 @@
         <form id="pm-form" novalidate>
           <input type="email" id="pm-email" autocomplete="email" placeholder="Email address" aria-label="Email address">
           ${reset ? "" : `<input type="password" id="pm-pw" autocomplete="${up ? "new-password" : "current-password"}" placeholder="${up ? "Choose a password (8+ characters)" : "Password"}" aria-label="Password">`}
-          <div class="row"><button class="btn primary" type="submit">${up ? "Create account" : reset ? "Send reset link" : "Sign in"}</button></div>
+          <div class="row"><button class="btn primary" type="submit" id="pm-submit">${up ? "Create account" : reset ? "Send reset link" : "Sign in"}</button></div>
         </form>
         <div class="row">${up ? `<button class="linkbtn" data-v="signin">I already have an account</button>` : `<button class="linkbtn" data-v="signup">Create an account</button>`}
           ${reset ? `<button class="linkbtn" data-v="signin">Back to sign in</button>` : `<button class="linkbtn" data-v="reset">Forgot password?</button>`}</div>`;
@@ -160,10 +168,10 @@
     const f = $("pm-form");
     if (f) f.onsubmit = (e) => { e.preventDefault(); const email = $("pm-email").value.trim(), pw = $("pm-pw") ? $("pm-pw").value : "";
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setMsg("", "Enter your email address."); return; }
-      if (P.view === "reset") return busy(async () => { await P.cloud.resetPassword(email); P.msg = "Check your email for a link to set a new password."; P.view = "signin"; });
+      if (P.view === "reset") { if (WAIT.reset > Date.now()) return; return busy(async () => { await P.cloud.resetPassword(email); WAIT.reset = Date.now() + 60000; P.msg = "We sent a link to " + email + " to set a new password (if an account uses this email). The link works for about 1 hour. Not in your inbox? Check the spam folder."; }); }
       if (P.view === "signup" && pw.length < 8) { setMsg("", "Use a password of at least 8 characters."); return; }
       if (!pw) { setMsg("", "Enter your password."); return; }
-      busy(async () => { if (P.view === "signup") { await P.cloud.signUp(email, pw); P.msg = "Account created. We sent you an email to confirm your address."; } else { await P.cloud.signIn(email, pw); P.msg = "Signed in."; } }); };
+      busy(async () => { if (P.view === "signup") { await P.cloud.signUp(email, pw); WAIT.verify = Date.now() + 60000; P.msg = "Account created. We sent you an email to confirm your address. Not in your inbox? Check the spam folder."; } else { await P.cloud.signIn(email, pw); P.msg = "Signed in."; } }); };
     document.querySelectorAll("#acctsec [data-v]").forEach((b) => (b.onclick = () => { P.view = b.dataset.v; setMsg(); }));
     const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
     $("acctsec").querySelectorAll("[data-lvdel]").forEach((bt) => { bt.onclick = () => { const id = bt.dataset.lvdel; const hold = $("acctsec").querySelector(`[data-lvbox="${id}"]`); askToDelete(hold, id, () => { P.msg = "Link deleted. It no longer works for anyone, and your family were told."; renderAcct(); }); }; });
@@ -174,7 +182,9 @@
       catch (e) { P.err = "No internet. Connect and try again."; }
       renderAcct(); }; });
     on("pm-signout", () => busy(async () => { await P.cloud.signOut(); setPremium(false); P.msg = "Signed out. Your trips are still on this phone."; }));
-    on("pm-reverify", () => busy(async () => { await P.cloud.sendVerify(); P.msg = "Email sent."; }));
+    on("pm-reverify", () => { if (WAIT.verify > Date.now()) return; busy(async () => { await P.cloud.sendVerify(); WAIT.verify = Date.now() + 60000; P.msg = "Email sent to " + P.user.email + ". Open the newest email; older links stop working. Not in your inbox? Check the spam folder."; }); });
+    cooldown($("pm-reverify"), WAIT.verify);
+    if (P.view === "reset") cooldown($("pm-submit"), WAIT.reset);
     on("pm-checkverify", () => busy(async () => { P.user = await P.cloud.reloadUser(); P.msg = P.user && P.user.verified ? "Email confirmed." : "Not confirmed yet. Open the link in the email first."; }));
     on("pm-check", () => busy(async () => { const v = await P.cloud.premium(true); setPremium(v); P.msg = v ? "Premium is active. Thank you!" : "Premium isn't active on this account yet. It can take a minute after paying."; }));
     on("pm-sync", () => syncNow(true));
@@ -233,7 +243,7 @@
       for (const t of app.S.trips.slice()) {
         if (t.sample) continue;
         if (!t.cloudAt || t.cloudDirty) {
-          await P.cloud.putTrip({ id: t.id, name: t.name, created: t.created, note: (t.note || "").slice(0, 1000), code: app.encodeTrip(t), audio: t.audio ? { id: t.audio.id, start: t.audio.start, dur: t.audio.dur || 0, mime: t.audio.mime || "" } : null });
+          await P.cloud.putTrip({ id: t.id, name: t.name, created: t.created, note: (t.note || "").slice(0, 1000), code: app.encodeTrip(t), photos: app.photosOf(t), audio: t.audio ? { id: t.audio.id, start: t.audio.start, dur: t.audio.dur || 0, mime: t.audio.mime || "" } : null });
           t.cloudAt = Date.now(); delete t.cloudDirty; changed = true;
         }
         if (t.audio && !t.audio.fetched) { // upload voice parts not uploaded yet (late parts included)
@@ -253,6 +263,7 @@
         try {
           const t = app.decodeTrip(r.code); t.id = r.id; t.name = r.name || t.name; t.created = r.created || t.created; t.cloudAt = Date.now(); delete t.shared;
           if (r.note) t.note = String(r.note).slice(0, 1000);
+          { const ph = app.photosOf({ photos: r.photos }); if (ph.length) t.photos = ph; }
           if (r.audio && r.audio.id) t.audio = { ...r.audio, cloud: true, fetched: false, up: 1e9 };
           app.S.trips.push(t); changed = true;
         } catch (e) {}
@@ -415,20 +426,29 @@
   function forgetShare(id) { save(SHKEY, myShares().filter((s) => s.id !== id)); }
   function shareOption({ t, live }) {
     const box = $("sh-cancelopt"); if (!box) return;
-    if (!ON || !P.cloud || !P.user || !P.premium || !t || !t.points || t.points.length < 2) { box.hidden = true; return; }
+    const app = A(), nPh = t && !live ? app.photosOf(t).length : 0;
+    if (!ON || !P.cloud || !P.user || !P.premium || !t || !t.points || t.points.length < 2) {
+      // Photos can't fit in a text message: they only travel with the online link.
+      if (nPh) { box.hidden = false; box.innerHTML = `<p class="note">📷 This trip's photos aren't in this message. They can only be sent with a Premium link you can cancel.</p>`; } else box.hidden = true;
+      return; }
     box.hidden = false; let made = null;
-    box.innerHTML = `<label class="shnote"><input type="checkbox" id="sh-cancel"><span>🔒 Send a link I can cancel later <span class="note">(Premium · needs data)</span></span></label><p class="note" id="sh-cancelnote"></p>`;
-    const cb = $("sh-cancel"), note = $("sh-cancelnote"), app = A();
+    box.innerHTML = `<label class="shnote"><input type="checkbox" id="sh-cancel"><span>🔒 Send a link I can cancel later <span class="note">(Premium · needs data)</span></span></label>`
+      + (nPh ? `<label class="shnote" id="sh-photowrap" hidden><input type="checkbox" id="sh-photos"><span>📷 Include my ${nPh === 1 ? "photo" : nPh + " photos"}</span></label>` : "")
+      + `<p class="note" id="sh-cancelnote">${nPh ? "Photos can only be sent with a link you can cancel." : ""}</p>`;
+    const cb = $("sh-cancel"), note = $("sh-cancelnote"), pcb = $("sh-photos");
     const make = async () => {
-      if (!cb.checked) { app.setShareCid(null); note.textContent = ""; return; }
+      if ($("sh-photowrap")) $("sh-photowrap").hidden = !cb.checked;
+      if (!cb.checked) { app.setShareCid(null); note.textContent = nPh ? "Photos can only be sent with a link you can cancel." : ""; return; }
       note.textContent = "Saving the route online…";
       try {
         if (made) { const old = made; made = null; forgetShare(old); P.cloud.shareDelete(old).catch(() => {}); } // the note choice changed: replace the unsent link
         const id = P.cloud.newShareId(); const st = app.shareState();
-        await P.cloud.shareCreate(id, { owner: P.user.uid, name: String(t.name || "Trip").slice(0, 80), code: app.encodeTrip(t, st.inc), createdAt: Date.now() });
+        const doc = { owner: P.user.uid, name: String(t.name || "Trip").slice(0, 80), code: app.encodeTrip(t, st.inc), createdAt: Date.now() };
+        if (pcb && pcb.checked) doc.photos = app.photosOf(t);
+        await P.cloud.shareCreate(id, doc);
         made = id; rememberShare({ id, name: String(t.name || "Trip"), at: Date.now() });
         if (!cb.checked) return; app.setShareCid(id);
-        note.textContent = "✓ This message has a link you can cancel any time in Help → Your shared links. (It needs data to open.)";
+        note.textContent = "✓ This message has a link you can cancel any time in Help → Your shared links. (It needs data to open.)" + (doc.photos ? " Photos included." : "");
       } catch (e) {
         cb.checked = false; app.setShareCid(null);
         note.textContent = /network|offline|fetch|unavailable/i.test(String(e && (e.code || e.message))) ? "No internet. Connect and try again, or send the normal message." : "Couldn't save the link. Try again.";
@@ -436,6 +456,8 @@
     };
     cb.onchange = make;
     const nt = $("sh-note"); if (nt) nt.onchange = () => { if (cb.checked) setTimeout(make, 0); };
+    if (pcb) pcb.onchange = () => { if (cb.checked) setTimeout(make, 0); };
+    const si = $("sh-start"); if (si) si.onchange = () => { if (cb.checked) setTimeout(make, 0); }; // start name changed: make the link again
   }
   async function shareGet(id) {
     if (!ON) throw new Error("unavailable");

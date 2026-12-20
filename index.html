@@ -79,8 +79,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .tag{font-size:.7rem;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--signal);color:#1d1600;margin-left:6px;vertical-align:2px}
 .trip input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);width:100%}
 .trip textarea.tnote-in{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);color:inherit;width:100%;min-height:76px;font:inherit;font-size:.9rem;resize:vertical}
+.photos{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.photos img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;display:block}
+.photos .ph{position:relative}.photos .ph button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:none;background:#b3261e;color:#fff;font-weight:700;line-height:24px;padding:0;cursor:pointer}
+#photoview{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}#photoview[hidden]{display:none}
+#photoview img{max-width:100%;max-height:100%;border-radius:6px}#photoview button{position:absolute;top:14px;right:14px;font-size:1.1rem}
 .tnote{margin:0;font-size:.88rem;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--fg);background:var(--bg);border-left:3px solid var(--accent);border-radius:6px;padding:6px 9px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tnote.full{-webkit-line-clamp:unset;display:block;max-height:9em;overflow:auto}
+.shstart{display:flex;flex-direction:column;gap:4px;font-size:.92rem;font-weight:600}.shstart small{font-weight:400;color:var(--mut,#5b6b62)}
+.shstart input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);color:inherit;font:inherit;font-weight:400}
 .shnote{display:flex;gap:8px;align-items:flex-start;font-size:.92rem;cursor:pointer}.shnote input{margin-top:3px;width:18px;height:18px;flex:none}
 textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);font-family:var(--f-mono);font-size:.75rem;resize:vertical;overflow-wrap:anywhere}
 .code{font-family:var(--f-mono);font-size:.72rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;max-height:90px;overflow:auto;overflow-wrap:anywhere;user-select:all}
@@ -228,6 +234,7 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
       <div id="livebox"></div>
       <div class="banner" id="recbatt" hidden><span>Battery low. Send your location to family before your phone switches off.</span><div class="row"><button class="btn sm" id="recbattsend" type="button">Send my location now</button></div></div>
       <p class="note" id="recnote">Walk your route with the screen on. WakaBack saves a point every few metres and marks the places you stop for a minute or more. Everything stays on your phone.</p>
+      <p class="tip" id="rectip">Recording a route for a visitor? Start at a place anyone can find, like a junction, bus stop, filling station, or big church or mosque. Then name the start when you share it.</p>
     </div>
 
     <div class="view" id="v-trips" hidden>
@@ -245,6 +252,7 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
       <div id="rp-body" hidden style="display:flex;flex-direction:column;gap:12px">
         <div><span class="eyebrow" id="rp-name"></span><p class="big clock" id="rp-clock">—</p></div>
         <p class="tnote full" id="rp-note" hidden></p>
+        <div class="photos" id="rp-photos" hidden></div>
         <div class="stats">
           <div class="stat"><b id="rp-el">0:00:00</b><small>Elapsed</small></div>
           <div class="stat"><b id="rp-dist">0 m</b><small>Covered</small></div>
@@ -269,8 +277,10 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
       <div id="bk-body" hidden style="display:flex;flex-direction:column;gap:12px">
         <span class="eyebrow" id="bk-name"></span>
         <p class="tnote full" id="bk-tnote" hidden></p>
+        <div class="photos" id="bk-photos" hidden></div>
         <div class="seg" id="bk-dir" role="group" aria-label="Direction"><button data-d="back" aria-pressed="true">Take me back</button><button data-d="there" aria-pressed="false">Go there again</button></div>
         <div class="guide" id="bk-guide"><p class="big" id="bk-instr">Ready when you are</p><span class="note" id="bk-sub">WakaBack will lead you along the path you took, in reverse.</span></div>
+        <div class="row" id="bk-farrow" hidden><a class="btn sm" id="bk-maps" href="#" target="_blank" rel="noopener">🗺️ Directions to the start</a></div>
         <div class="bar"><i id="bk-bar"></i></div>
         <p class="note" id="bk-eta" style="margin:0;font-weight:600;color:var(--fg)"></p>
         <div class="stats">
@@ -391,6 +401,8 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
   </div>
 </div>
 
+<div id="photoview" hidden role="dialog" aria-modal="true" aria-label="Photo"><img id="pv-img" alt="Trip photo"><button class="btn" id="pv-close" type="button">✕ Close</button></div>
+<input type="file" id="photo-cam" accept="image/*" capture="environment" hidden><input type="file" id="photo-pick" accept="image/*" hidden>
 <div class="sheet" id="share" hidden role="dialog" aria-modal="true" aria-labelledby="sh-title">
   <div class="card">
     <h2 id="sh-title">Share this route</h2>
@@ -398,6 +410,8 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
     <div class="code" id="sh-msg" style="max-height:150px;white-space:pre-wrap"></div>
     <span class="note" id="sh-len"></span>
     <div id="sh-cancelopt" hidden></div>
+    <label class="shstart" id="sh-startopt" hidden><span>📍 Where does the route start? <small>(helps a visitor find it)</small></span>
+      <input type="text" id="sh-start" maxlength="80" autocomplete="off" placeholder="e.g. Nyanya Junction, by the Total filling station"></label>
     <label class="shnote" id="sh-noteopt" hidden><input type="checkbox" id="sh-note"><span id="sh-notelbl">Include my note</span></label>
     <div class="row">
       <a class="btn primary" id="sh-sms" href="#">Send by SMS</a>
@@ -770,7 +784,7 @@ function pausePlay(){if(S.play&&S.play.playing){S.play.playing=false;cancelAnima
 function renderReplay(){
   const t=sel();$("rp-empty").hidden=!!t;$("rp-body").hidden=!t;if(!t)return;replayInit();const p=S.play,pos=playPos();
   const t0=t.points[0].t,t1=t.points[t.points.length-1].t,total=p.cum[p.cum.length-1];
-  $("rp-name").textContent=t.name;showNote("rp-note",t);$("rp-clock").textContent=fmtClock(p.t);$("rp-el").textContent=fmtDur(p.t-t0);
+  $("rp-name").textContent=t.name;showNote("rp-note",t);showPhotos("rp-photos",t);$("rp-clock").textContent=fmtClock(p.t);$("rp-el").textContent=fmtDur(p.t-t0);
   const cov=coveredDist(pos);$("rp-dist").textContent=fmtDist(cov);$("rp-total").textContent=fmtDist(total);$("rp-pct").textContent=Math.round(total?cov/total*100:0)+"%";
   $("rp-scrub").value=Math.round((p.t-t0)/((t1-t0)||1)*1000);$("rp-play").textContent=p.playing?"Pause":(p.t>=t1?"Play again":"Play");
   [...$("rp-speed").children].forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.s===p.speed)));
@@ -784,6 +798,13 @@ function renderReplay(){
 function backPrepare(){const t=sel();if(!t)return null;if(pathLen(t.points)<5)S.dir="there";const rev=S.dir==="there"?t.points.slice():t.points.slice().reverse();const path=simplify(rev,6);
   const P=projector(path[0]),xy=path.map(P.f),cum=[0];for(let i=1;i<xy.length;i++)cum.push(cum[i-1]+Math.hypot(xy[i].x-xy[i-1].x,xy[i].y-xy[i-1].y));
   return {id:t.id,dir:S.dir,path,P,xy,cum,total:cum[cum.length-1],idx:0};}
+// Far away (say a visitor in Lagos with a route in Abuja): WakaBack can't guide across a city or
+// state, so it points to Google Maps to reach the route first, then takes over near it.
+const FAR_M=1000;
+function mapsDir(p){return "https://www.google.com/maps/dir/?api=1&destination="+p.lat.toFixed(5)+","+p.lon.toFixed(5);}
+function farInfo(b){const g=b&&b.g;if(!g||b.arrived||g.lane||b.G.total<5)return null;const off=g.offRaw!=null?g.offRaw:g.off;if(off<=FAR_M)return null;
+  const atStart=g.i===0&&g.f<0.02;return {off,atStart,to:atStart?b.G.path[0]:g.near};}
+function startLabel(t,there){return there?(startOf(t)||"the start of the route"):"where this trip ended";}
 function guide(G,pos){
   const q=G.P.f(pos);let best={d:Infinity,i:0,f:0};const from=Math.max(0,G.idx-3);
   for(let i=from;i<G.xy.length-1;i++){const A=G.xy[i],B=G.xy[i+1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy||1e-9;let f=((q.x-A.x)*dx+(q.y-A.y)*dy)/L2;f=Math.max(0,Math.min(1,f));
@@ -833,20 +854,26 @@ function etaFor(b){if(!b||!b.g||b.arrived)return null;const tr=b.trail;if(!tr||t
   return (b.g.remain+(b.g.offRaw||b.g.off||0)*0.5)/v;}
 function renderBack(){
   const t=sel();$("bk-empty").hidden=!!t;$("bk-body").hidden=!t;if(!t)return;
-  {const tv=$("bk-tripvoice");tv.hidden=!(t.audio&&S.dir==="there"&&pathLen(t.points)>=5);tv.textContent=S.tripVoice?"🎙️ Trip recording: On":"🎙️ Trip recording: Off";tv.setAttribute("aria-pressed",String(!!S.tripVoice));}const there=S.dir==="there";showNote("bk-tnote",t);$("bk-name").textContent=(there?"Again to the end of: ":"Back along: ")+t.name;
+  {const tv=$("bk-tripvoice");tv.hidden=!(t.audio&&S.dir==="there"&&pathLen(t.points)>=5);tv.textContent=S.tripVoice?"🎙️ Trip recording: On":"🎙️ Trip recording: Off";tv.setAttribute("aria-pressed",String(!!S.tripVoice));}const there=S.dir==="there";showNote("bk-tnote",t);showPhotos("bk-photos",t);$("bk-name").textContent=(there?"Again to the end of: ":"Back along: ")+t.name;
   [...$("bk-dir").children].forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.d===S.dir)));$("bk-leftlbl").textContent=there?"To the destination":"To the start";
   const b=S.back&&S.back.G.id===t.id?S.back:null;const active=!!b&&!b.arrived;
   $("bk-start").hidden=active;$("bk-demo").hidden=active;$("bk-end").hidden=!b;$("bk-end").textContent=b&&b.arrived?"Done":"End guidance";
   const guideEl=$("bk-guide");guideEl.classList.remove("off");
-  if(!b){$("bk-instr").textContent="Ready when you are";$("bk-sub").textContent=there?"Start where this trip started. WakaBack leads you along the same path to where it ended.":"Start where this trip ended. WakaBack leads you along the same path, in reverse.";
+  const far=$("bk-farrow"),fm=$("bk-maps");far.hidden=true;
+  if(!b){$("bk-instr").textContent="Ready when you are";$("bk-sub").textContent=there?(startOf(t)?"Start at "+startOf(t)+". ":"Start where this trip started. ")+"WakaBack leads you along the same path to where it ended.":"Start where this trip ended. WakaBack leads you along the same path, in reverse.";
+    if(there&&t.points.length>1&&pathLen(t.points)>=50){far.hidden=false;fm.href=mapsDir(t.points[0]);fm.textContent="🗺️ Far away? Directions to the start";}
     $("bk-bar").style.width="0";["bk-left","bk-off","bk-src"].forEach(i=>$(i).textContent="—");$("bk-time").textContent="0:00:00";
     {const tl=timesLine(t);$("bk-eta").textContent=tl?"About: "+tl:"";}return;}
   $("bk-src").textContent=b.demo?"Demo":"GPS";
   if(!b.g){$("bk-instr").textContent="Finding you…";$("bk-sub").textContent="Waiting for your first position.";return;}
-  const g=b.g;{const e=etaFor(b);$("bk-eta").textContent=b.arrived?"":e?"Arriving in about "+fmtMins(e)+" · around "+fmtClock(Date.now()+e*1000):"";
+  const g=b.g;{const e=farInfo(b)?null:etaFor(b);$("bk-eta").textContent=b.arrived?"":e?"Arriving in about "+fmtMins(e)+" · around "+fmtClock(Date.now()+e*1000):"";
     if(e&&!b.etaSaid&&!b.demo&&b.lastT-b.startT>45000&&g.remain>200){b.etaSaid=1;const m=Math.max(1,Math.round(e/60)),h=Math.floor(m/60),r=m%60;
       say("You'll arrive in about "+(h?h+(h===1?" hour":" hours")+(r?" and "+r+" minutes":""):m+(m===1?" minute":" minutes"))+".");}}
   $("bk-left").textContent=fmtDist(g.remain);$("bk-off").textContent=g.lane?"Other lane":fmtDist(g.off);$("bk-time").textContent=fmtDur(b.lastT-b.startT);
+  {const fi=farInfo(b);if(fi){far.hidden=false;fm.href=mapsDir(fi.to);fm.textContent=fi.atStart?"🗺️ Directions to the start (Google Maps)":"🗺️ Directions back to the route (Google Maps)";
+    $("bk-instr").textContent="You're "+(fi.off>=10000?Math.round(fi.off/1000).toLocaleString()+" km":fmtDist(fi.off))+" from "+(fi.atStart?"the start":"the route");
+    $("bk-sub").textContent=fi.atStart?"Get to "+startLabel(t,there)+" first. Tap the button for Google Maps directions. When you're close, WakaBack guides you the rest of the way. Keep this screen open.":"Google Maps can take you back to the route. When you're close, WakaBack guides you again.";
+    $("bk-bar").style.width="0";$("bk-eta").textContent="";return;}}
   $("bk-bar").style.width=Math.min(100,g.along/(b.G.total||1)*100)+"%";
   $("bk-arrived").hidden=!b.arrived;if(b.arrived){$("bk-instr").textContent=there?"You've arrived":"You're back at the start";$("bk-sub").textContent=(b.vehicle?"Travelled ":"Walked ")+fmtDist(pathLen(b.trail))+" in "+fmtDur(b.lastT-b.startT)+".";return;}
   if(b.G.total<5){$("bk-instr").textContent=fmtDist(g.off)+" to go";$("bk-sub").textContent="Head "+compass(bearing(b.cur,g.near))+" to reach the shared location.";$("bk-left").textContent=fmtDist(g.off);$("bk-off").textContent="—";$("bk-bar").style.width="0";return;}
@@ -874,7 +901,7 @@ function say(text,flush){
 }
 function voiceUnlock(){ // browsers only allow speech after a tap
   if(TTS||!VOICE.on)return;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;window.speechSynthesis.speak(u);}catch(e){}}
-function spokenDist(m){return m<1000?Math.max(5,Math.round(m/5)*5)+" metres":(m/1000).toFixed(1)+" kilometres";}
+function spokenDist(m){return m<1000?Math.max(5,Math.round(m/5)*5)+" metres":m>=10000?Math.round(m/1000)+" kilometres":(m/1000).toFixed(1)+" kilometres";}
 function voiceUpdate(b){
   if(!VOICE.on||!b.g)return;const g=b.g,there=b.G.dir==="there",fast=b.demo;
   const V=b.v||(b.v={said:{},offAt:0,wasOff:false,started:false});
@@ -882,6 +909,9 @@ function voiceUpdate(b){
   if(b.G.total<5){const step=g.off>500?200:50;const k=Math.ceil(g.off/step);
     if(!V.started){V.started=true;V.pk=k;say("Taking you to the shared location. "+spokenDist(g.off)+". Head "+compass(bearing(b.cur,g.near))+".",fast);}
     else if(k<V.pk){V.pk=k;say(spokenDist(g.off)+" to go. Head "+compass(bearing(b.cur,g.near))+".",fast);}return;}
+  {const fi=farInfo(b);if(fi){if(!V.farAt||b.lastT-V.farAt>600000){V.farAt=b.lastT;
+      say("You are "+spokenDist(fi.off)+" from "+(fi.atStart?"the start of the route":"the route")+". Use Google Maps to get there first. WakaBack will guide you when you are close.",true);}return;}
+    if(V.farAt&&!V.said.near){V.said.near=1;say("You're close to the route now. WakaBack will guide you from here.",true);}}
   if(g.rejoin)return;
   if(g.turnAround){if(!V.said.ta){V.said.ta=1;say(b.vehicle?"Turn around when it's safe. Use the next U-turn.":"Turn around and head back the way you came.",true);}return;}
   if(g.off>25||(V.wasOff&&g.off>15)){if(!V.wasOff||b.lastT-V.offAt>(b.vehicle?60000:30000)){V.wasOff=true;V.offAt=b.lastT;
@@ -908,6 +938,36 @@ function b64text(t){const bytes=new TextEncoder().encode(t);let bits=0,acc=0,o="
 function textb64(s){const out=[];let bits=0,acc=0;for(const ch of s){const d=B64.indexOf(ch);if(d<0)throw new Error("bad");acc=(acc<<6)|d;bits+=6;if(bits>=8){bits-=8;out.push((acc>>bits)&255);acc&=(1<<bits)-1;}}return new TextDecoder().decode(new Uint8Array(out));}
 const NOTE_MAX=1000;
 function noteOf(t){return t&&typeof t.note==="string"?t.note.trim().slice(0,NOTE_MAX):"";}
+// Where the route starts, in words people can find ("Nyanya Junction, by the Total filling station").
+const START_MAX=80;
+function startOf(t){return t&&typeof t.startName==="string"?t.startName.trim().slice(0,START_MAX):"";}
+// ---------- photos (Premium: up to 2 per trip, e.g. the gate or a landmark) ----------
+// Shrunk on the phone to about 150 KB each so they back up and send quickly on weak data.
+const PHOTO_MAX=2,PHOTO_BYTES=160000,PHOTO_PX=1000;
+function photosOf(t){return t&&Array.isArray(t.photos)?t.photos.filter(x=>typeof x==="string"&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(x)&&x.length<=PHOTO_BYTES*1.4).slice(0,PHOTO_MAX):[];}
+function viewPhoto(src){$("pv-img").src=src;$("photoview").hidden=false;}
+setTimeout(()=>{$("pv-close").onclick=()=>{$("photoview").hidden=true;$("pv-img").removeAttribute("src");};$("photoview").onclick=e=>{if(e.target.id==="photoview")$("pv-close").click();};},0);
+function photoRow(list,onRemove){const row=document.createElement("div");row.className="photos";
+  list.forEach((src,i)=>{const w=document.createElement("div");w.className="ph";const im=document.createElement("img");im.src=src;im.alt="Trip photo "+(i+1);im.loading="lazy";im.onclick=()=>viewPhoto(src);w.appendChild(im);
+    if(onRemove){const x=document.createElement("button");x.type="button";x.textContent="✕";x.setAttribute("aria-label","Remove photo "+(i+1));x.onclick=()=>onRemove(i);w.appendChild(x);}row.appendChild(w);});return row;}
+function showPhotos(id,t){const el=$(id);if(!el)return;const L=photosOf(t);el.hidden=!L.length;el.innerHTML="";if(L.length)[...photoRow(L).childNodes].forEach(n=>el.appendChild(n));}
+async function shrinkPhoto(file){
+  const url=URL.createObjectURL(file);try{
+    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("bad image"));i.src=url;});
+    let scale=Math.min(1,PHOTO_PX/Math.max(img.naturalWidth,img.naturalHeight));
+    for(let round=0;round<6;round++){const c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.naturalWidth*scale));c.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      for(const q of [0.72,0.6,0.5,0.4]){const d=c.toDataURL("image/jpeg",q);if(d.length<=PHOTO_BYTES&&/^data:image\/jpeg/.test(d))return d;}
+      scale*=0.75;}
+    throw new Error("too big");}finally{URL.revokeObjectURL(url);}}
+let PHOTO_DONE=null;
+function pickPhoto(cam,done){PHOTO_DONE=done;const inp=$(cam?"photo-cam":"photo-pick");inp.value="";inp.click();}
+setTimeout(()=>{["photo-cam","photo-pick"].forEach(id=>{$(id).onchange=async e=>{const f=e.target.files&&e.target.files[0];const cb=PHOTO_DONE;PHOTO_DONE=null;if(!f||!cb)return;
+  try{cb(await shrinkPhoto(f));}catch(x){cb(null,"Couldn't use that photo. Try another one.");}};});},0);
+function premiumPhotosNote(){const n=document.createElement("p");n.className="note";n.style.margin="0";
+  if(window.WBPremium&&WBPremium.enabled){n.innerHTML='📷 Add up to 2 photos, like the gate or a landmark. <a href="#">Photos come with Premium.</a>';
+    n.querySelector("a").onclick=e=>{e.preventDefault();setTab("help");setTimeout(()=>{const s=$("acctsec");s&&s.scrollIntoView({behavior:"smooth"});},60);};}
+  else n.textContent="📷 Photos of the gate or a landmark are coming with Premium.";return n;}
 function showNote(id,t){const el=$(id);if(!el)return;const n=noteOf(t);el.hidden=!n;el.textContent=n?"📝 "+n:"";}
 // encodeTrip(t) never includes the note. encodeTrip(t,true) adds it as an extra part that older
 // versions of WakaBack simply ignore.
@@ -916,9 +976,10 @@ function encodeTrip(t,withNote){
   const flat=[];let pl=0,pn=0,pt=0;
   pts.forEach(p=>{const la=Math.round(p.lat*1e5),lo=Math.round(p.lon*1e5),ts=Math.round((p.t-t0)/1000);flat.push(la-pl,lo-pn,ts-pt);pl=la;pn=lo;pt=ts;});
   const st=[];const a0=pts[0];t.stops.forEach(x=>st.push(Math.round(x.lat*1e5)-Math.round(a0.lat*1e5),Math.round(x.lon*1e5)-Math.round(a0.lon*1e5),Math.round((x.from-t0)/1000),Math.round((x.to-x.from)/1000)));
-  const n=withNote?noteOf(t):"";
-  return "WB2."+b64text((t.name||"Trip").slice(0,40))+"."+encNums([Math.round(t0/1000)-EPOCH])+"."+encNums(flat)+"."+encNums(st)+(n?"."+b64text(n):"");}
-function findCode(text){const m=String(text||"").match(/WB2\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)?|WB1\.[A-Za-z0-9+\/=]+/);return m?m[0]:null;}
+  const n=withNote?noteOf(t):"",sn=startOf(t);
+  // part 6 = note (may be empty), part 7 = start name. Older versions stop reading after part 6.
+  return "WB2."+b64text((t.name||"Trip").slice(0,40))+"."+encNums([Math.round(t0/1000)-EPOCH])+"."+encNums(flat)+"."+encNums(st)+(n||sn?"."+(n?b64text(n):""):"")+(sn?"."+b64text(sn):"");}
+function findCode(text){const m=String(text||"").match(/WB2\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)?)?|WB1\.[A-Za-z0-9+\/=]+/);return m?m[0]:null;}
 function decodeTrip(input){
   // Look in the message as it is first (the code ends at a line break), then with spaces removed
   // in case a phone split a long code across lines.
@@ -931,15 +992,19 @@ function decodeTrip(input){
   try{name=textb64(parts[1])||"Shared trip";t0=(decNums(parts[2])[0]+EPOCH)*1000;flat=decNums(parts[3]);st=parts[4]?decNums(parts[4]):[];}
   catch(e){throw new Error("The route looks incomplete. Copy the whole message and try again.");}
   try{if(parts[5])note=textb64(parts[5]).trim().slice(0,NOTE_MAX);}catch(e){note="";}
+  let startName="";try{if(parts[6])startName=textb64(parts[6]).trim().slice(0,START_MAX);}catch(e){startName="";}
   if(flat.length<6||flat.length%3)throw new Error("The route looks incomplete. Copy the whole message and try again.");
   const points=[];let la=0,lo=0,ts=0;for(let i=0;i<flat.length;i+=3){la+=flat[i];lo+=flat[i+1];ts+=flat[i+2];points.push({lat:la/1e5,lon:lo/1e5,t:t0+ts*1000});}
   const stops=[];for(let i=0;i+3<st.length;i+=4){const f=t0+st[i+2]*1000;stops.push({lat:(Math.round(points[0].lat*1e5)+st[i])/1e5,lon:(Math.round(points[0].lon*1e5)+st[i+1])/1e5,from:f,to:f+st[i+3]*1000});}
-  const out={id:"t"+Date.now(),name,created:t0,shared:true,points,stops};if(note)out.note=note;return out;}
+  const out={id:"t"+Date.now(),name,created:t0,shared:true,points,stops};if(note)out.note=note;if(startName)out.startName=startName;return out;}
 function noteLine(t){const n=noteOf(t);return n?"\nNote: "+n:"";}
 function shareMessage(t,live,inc,cid){
   const code=cid?"":encodeTrip(t,inc);const end=t.points[t.points.length-1];const st=tripStats(t);
   const at=end.lat.toFixed(5)+","+end.lon.toFixed(5);
+  const a=t.points[0],sn=startOf(t),far=st.d>=50;
   return (live?"I'm sharing my route so far with WakaBack.":"My route with WakaBack: "+t.name+".")+
+    (far&&sn?"\nIt starts at: "+sn:"")+
+    (far?"\nDirections to the start: https://www.google.com/maps/dir/?api=1&destination="+a.lat.toFixed(5)+","+a.lon.toFixed(5):"")+
     "\n"+(live?"I'm here now":"It ends here")+": https://maps.google.com/?q="+at+" ("+at+")"+
     "\nRoute: "+fmtDist(st.d)+", "+fmtDur(st.dur)+(tripMode(t)?(tripMode(t)==="walk"?" on foot":" by vehicle"):"")+", "+fmtClock(end.t)+
     (st.d>=50?"\nAbout: walk "+travelTimes(st.d).walk+" · okada/keke "+travelTimes(st.d).okada+" · car "+travelTimes(st.d).car:"")+(inc?noteLine(t):"")+
@@ -957,13 +1022,18 @@ function noteOption(t,label,rebuild){const box=$("sh-noteopt"),cb=$("sh-note");c
 function shText(text){SH.text=text;$("sh-msg").textContent=text;$("sh-len").textContent=text.length+" characters, about "+Math.ceil(text.length/153)+" SMS";
   $("sh-sms").href=$("share").classList.contains("sos")||SH.toContacts?smsHref(text):smsLink([],text);$("sh-wa").href="https://wa.me/?text="+encodeURIComponent(text);}
 setTimeout(()=>{$("sh-note").addEventListener("change",e=>{SH.inc=e.target.checked;if(SH.rebuild)shText(SH.rebuild());});},0);
+// The start name is saved on the trip as you type, and the message updates.
+function startOption(t){const box=$("sh-startopt"),inp=$("sh-start");const ok=!!t&&t.points&&t.points.length>1&&tripStats(t).d>=50;box.hidden=!ok;if(!ok)return;
+  inp.value=startOf(t);inp.oninput=()=>{t.startName=inp.value.slice(0,START_MAX);if(!t.startName.trim())delete t.startName;
+    if(S.trips.includes(t)){t.cloudDirty=true;clearTimeout(SH.startT);SH.startT=setTimeout(()=>{saveTrips();renderTrips();WBH("tripEdited",t);},800);}
+    shText(shareMessage(t,SH.live,SH.inc,SH.cid));};}
 function openShare(t,live){$("share").classList.remove("sos");$("sh-call").hidden=true;$("sh-to").textContent="";SH.t=t;SH.live=!!live;SH.toContacts=false;SH.cid=null;
   noteOption(t,null,()=>shareMessage(t,live,SH.inc,SH.cid));SH.text=shareMessage(t,live,SH.inc,SH.cid);$("sh-title").textContent=live?"Share where I am":"Share this route";
   $("sh-sub").textContent=live?"Sends the route you've recorded so far and where you are now.":"Family and friends can see where you went and follow the same path with WakaBack.";
   $("sh-msg").textContent=SH.text;$("sh-len").textContent=SH.text.length+" characters, about "+Math.ceil(SH.text.length/153)+" SMS";
   $("sh-sms").href=smsLink([],SH.text);$("sh-wa").href="https://wa.me/?text="+encodeURIComponent(SH.text);
-  $("sh-copy").textContent="Copy message";$("sh-cancelopt").hidden=true;WBH("shareOpen",{t,live:!!live});$("share").hidden=false;setTimeout(()=>$("sh-sms").focus(),0);}
-function openText(title,sub,text){$("share").classList.remove("sos");$("sh-call").hidden=true;SH.text=text;SH.t=null;SH.cid=null;$("sh-cancelopt").hidden=true;noteOption(null);
+  $("sh-copy").textContent="Copy message";$("sh-cancelopt").hidden=true;startOption(t);WBH("shareOpen",{t,live:!!live});$("share").hidden=false;setTimeout(()=>$("sh-sms").focus(),0);}
+function openText(title,sub,text){$("share").classList.remove("sos");$("sh-call").hidden=true;SH.text=text;SH.t=null;SH.cid=null;$("sh-cancelopt").hidden=true;noteOption(null);startOption(null);
   $("sh-title").textContent=title;$("sh-sub").textContent=sub||"";$("sh-msg").textContent=text;$("sh-len").textContent=text.length+" characters, about "+Math.ceil(text.length/153)+" SMS";
   $("sh-sms").href=CONTACTS.length?smsHref(text):smsLink([],text);$("sh-wa").href="https://wa.me/?text="+encodeURIComponent(text);
   $("sh-to").textContent=CONTACTS.length?"To: "+contactNames():"";$("sh-copy").textContent="Copy message";$("share").hidden=false;}
@@ -976,21 +1046,32 @@ function copyText(text,el,btn){const done=()=>{btn.textContent="Copied";setTimeo
 function renderTrips(){
   const box=$("triplist");const adSlot=$("ad-trips");if(adSlot&&adSlot.parentNode)adSlot.parentNode.removeChild(adSlot);box.innerHTML="";
   S.trips.forEach(t=>{const st=tripStats(t);const c=document.createElement("div");c.className="trip"+(t.id===S.selId?" sel":"");
-    if(S.editId===t.id){const D=S.editDraft&&S.editDraft.id===t.id?S.editDraft:(S.editDraft={id:t.id,name:t.name,note:t.note||""});
+    if(S.editId===t.id){const D=S.editDraft&&S.editDraft.id===t.id?S.editDraft:(S.editDraft={id:t.id,name:t.name,note:t.note||"",start:t.startName||"",photos:photosOf(t)});
       const inp=document.createElement("input");inp.id="rename-"+t.id;inp.value=D.name;inp.maxLength=40;inp.oninput=()=>{D.name=inp.value;};inp.setAttribute("aria-label","Trip name");c.appendChild(inp);
+      const sp=document.createElement("input");sp.id="start-"+t.id;sp.value=D.start||"";sp.maxLength=START_MAX;sp.placeholder="📍 Where it starts (e.g. Nyanya Junction, by the Total filling station)";sp.oninput=()=>{D.start=sp.value;};sp.setAttribute("aria-label","Where the route starts");c.appendChild(sp);
       const ta=document.createElement("textarea");ta.id="note-"+t.id;ta.className="tnote-in";ta.maxLength=NOTE_MAX;ta.value=D.note;
       ta.placeholder=t.private?"Note (optional). Locked with your private password, like this trip.":"Note (optional): who you met, landmarks, the gate colour, a phone number…";ta.setAttribute("aria-label","Trip note");c.appendChild(ta);
       const cnt=document.createElement("span");cnt.className="note";const upd=()=>{D.note=ta.value;cnt.textContent=ta.value.length+" / "+NOTE_MAX+(t.private?" · 🔒 locked":" · saved on this phone"+(t.cloudAt?" and backed up":""));};upd();ta.oninput=upd;c.appendChild(cnt);
-      const r=document.createElement("div");r.className="row";r.append(mk("Save","btn sm primary",()=>{t.name=inp.value.trim()||t.name;const n=ta.value.trim().slice(0,NOTE_MAX);if(n)t.note=n;else delete t.note;t.cloudDirty=true;S.editId=null;S.editDraft=null;S.savedId=t.id;saveTrips();renderAll();WBH("tripEdited",t);setTimeout(()=>{if(S.savedId===t.id){S.savedId=null;renderTrips();}},2500);}),mk("Cancel","btn sm",()=>{S.editId=null;S.editDraft=null;renderTrips();}));c.appendChild(r);
+      {const pb=document.createElement("div");pb.style.cssText="display:flex;flex-direction:column;gap:6px";c.appendChild(pb);
+        const paint=(msg)=>{pb.innerHTML="";if(D.photos.length)pb.appendChild(photoRow(D.photos,i=>{D.photos.splice(i,1);paint();}));
+          if(!isPremium()){if(!D.photos.length)pb.appendChild(premiumPhotosNote());return;}
+          if(D.photos.length<PHOTO_MAX){const r2=document.createElement("div");r2.className="row";
+            const add=cam=>()=>pickPhoto(cam,(d,err)=>{if(d&&S.editDraft===D&&D.photos.length<PHOTO_MAX){D.photos.push(d);paint();}else paint(err||"");});
+            r2.append(mk("📷 Take photo","btn sm",add(true)),mk("🖼️ Choose photo","btn sm",add(false)));pb.appendChild(r2);}
+          const n=document.createElement("span");n.className="note";n.textContent=msg||((D.photos.length?D.photos.length+" of "+PHOTO_MAX+" photos":"Add up to "+PHOTO_MAX+" photos, like the gate or a landmark")+(t.private?" · 🔒 locked with this trip":""));if(msg)n.classList.add("warn");pb.appendChild(n);};
+        paint();}
+      const r=document.createElement("div");r.className="row";r.append(mk("Save","btn sm primary",()=>{t.name=inp.value.trim()||t.name;const n=ta.value.trim().slice(0,NOTE_MAX);if(n)t.note=n;else delete t.note;const sv=sp.value.trim().slice(0,START_MAX);if(sv)t.startName=sv;else delete t.startName;const ph=photosOf({photos:D.photos});if(ph.length)t.photos=ph;else delete t.photos;t.cloudDirty=true;S.editId=null;S.editDraft=null;S.savedId=t.id;saveTrips();renderAll();WBH("tripEdited",t);setTimeout(()=>{if(S.savedId===t.id){S.savedId=null;renderTrips();}},2500);}),mk("Cancel","btn sm",()=>{S.editId=null;S.editDraft=null;renderTrips();}));c.appendChild(r);
       setTimeout(()=>inp.focus(),0);}
     else{const h=document.createElement("h3");h.textContent=t.name;if(t.sample){const g=document.createElement("span");g.className="tag";g.textContent="Sample";h.appendChild(g);}if(t.shared){const g=document.createElement("span");g.className="tag";g.textContent="Shared";h.appendChild(g);}c.appendChild(h);}
     const m=document.createElement("div");m.className="meta";m.textContent=(t.cloudAt&&!t.cloudDirty?"☁️ ":(isPremium()&&!t.sample&&!t.private?"⏳ ":""))+(t.audio?"🎙️ ":"")+fmtDate(t.created)+" · "+fmtDist(st.d)+" · "+fmtDur(st.dur)+(tripMode(t)?(tripMode(t)==="walk"?" on foot":" by vehicle"):"")+" · "+st.stops+(st.stops===1?" stop":" stops");c.appendChild(m);
     {const tl=timesLine(t);if(tl){const tm=document.createElement("div");tm.className="meta";tm.title="About how long this route takes on foot, by okada or keke, and by car";tm.textContent="About: "+tl;c.appendChild(tm);}}
     if(S.savedId===t.id){const ok=document.createElement("span");ok.className="note";ok.style.color="var(--accent)";ok.style.fontWeight="700";ok.textContent="✓ Saved";c.appendChild(ok);}
+    if(S.editId!==t.id&&startOf(t)){const sb=document.createElement("div");sb.className="meta";sb.textContent="📍 Starts at: "+startOf(t);c.appendChild(sb);}
     if(S.editId!==t.id&&noteOf(t)){const nb=document.createElement("p");nb.className="tnote";nb.textContent="📝 "+noteOf(t);c.appendChild(nb);}
+    if(S.editId!==t.id&&photosOf(t).length)c.appendChild(photoRow(photosOf(t)));
     const r=document.createElement("div");r.className="row";
     r.append(mk("Replay","btn sm primary",()=>{pick(t.id);setTab("replay");}),mk("Take me back","btn sm",()=>{pick(t.id);setDir("back");setTab("back");}),mk("Go there again","btn sm",()=>{pick(t.id);setDir("there");setTab("back");}),
-      mk("Share","btn sm",()=>{pick(t.id);openShare(t,false);}),...(t.shared?[dirLink(t)]:[]),mk(noteOf(t)?"Rename / note":"Rename / add note","btn sm",()=>{S.editId=t.id;renderTrips();}),
+      mk("Share","btn sm",()=>{pick(t.id);openShare(t,false);}),...(t.shared?[dirLink(t)]:[]),mk(noteOf(t)||photosOf(t).length?"Rename / note":(isPremium()?"Rename / note / photos":"Rename / add note"),"btn sm",()=>{S.editId=t.id;renderTrips();}),
       ...(WBH("tripButtons",t)||[]),mk("Delete","btn sm danger",()=>{S.confirmId=t.id;renderTrips();}));
     c.appendChild(r);
     if(S.confirmId===t.id){const q=document.createElement("div");q.className="row";q.style.alignItems="center";const s=document.createElement("span");s.className="note warn";s.textContent=t.audio?"Delete this trip and its voice recording for good?":"Delete this trip for good?";
@@ -1034,7 +1115,13 @@ function isPremium(){try{return localStorage.getItem("wayback.premium.v1")==="ac
 let ADS_HIDDEN=false;try{ADS_HIDDEN=sessionStorage.getItem("wayback.adshidden")==="1";}catch(e){}
 function hideAds(){ADS_HIDDEN=true;try{sessionStorage.setItem("wayback.adshidden","1");}catch(e){}renderAds();}
 function renderAd(slotId){
-  const slot=$(slotId);if(!slot)return;slot.innerHTML="";if(ADS_HIDDEN||isPremium())return;const list=eligibleAds();if(!list.length)return;
+  const slot=$(slotId);if(!slot)return;slot.innerHTML="";if(isPremium())return;
+  if(ADS_HIDDEN){ // a gentle reminder after ✕, only where adverts would have been
+    if(eligibleAds().length&&window.WBPremium&&WBPremium.enabled){const n=document.createElement("p");n.className="note";n.style.margin="0";
+      n.innerHTML='Adverts hidden for now. <a href="#" class="adpremium">Premium removes them for good.</a>';
+      n.querySelector("a").onclick=e=>{e.preventDefault();setTab("help");setTimeout(()=>{const s=$("acctsec");s&&s.scrollIntoView({behavior:"smooth"});},60);};slot.appendChild(n);}
+    return;}
+  const list=eligibleAds();if(!list.length)return;
   if(!(slotId in adPick)||!list.includes(adPick[slotId]))adPick[slotId]=list[Math.floor(Math.random()*list.length)];
   const a=adPick[slotId];const img=a.image&&/^https:\/\//.test(a.image)?a.image:"";
   const banner=a.style==="banner"&&!!img;const link=safeLink(a.link);
@@ -1053,9 +1140,11 @@ function renderAd(slotId){
   if(link){const w=document.createElement("a");w.className="adlink";w.href=link;w.target="_blank";w.rel="noopener sponsored";w.setAttribute("aria-label","Sponsored: "+a.title+". "+(a.button||"Learn more"));w.appendChild(card);slot.appendChild(w);}
   else slot.appendChild(card);
   // let people report a scam or misleading advert straight to us
-  const rp=document.createElement("a");rp.className="adreport";rp.textContent="Report this ad";
+  // our own "Advertise here" adverts don't need a report link
+  const own=a.house===true||/^mailto:wakabackapp@gmail\.com/i.test(a.link||"");
+  if(!own){const rp=document.createElement("a");rp.className="adreport";rp.textContent="Report this ad";
   rp.href="mailto:wakabackapp@gmail.com?subject="+encodeURIComponent("Report advert: "+a.title)+"&body="+encodeURIComponent("I want to report this WakaBack advert:\n\nTitle: "+a.title+"\nLink: "+(a.link||"-")+"\nPhone: "+(a.phone||"-")+"\nCountry: "+userCountry()+"\nDate: "+new Date().toString()+"\n\nWhat's wrong with it (scam, misleading, offensive…):\n");
-  slot.appendChild(rp);}
+  slot.appendChild(rp);}}
 function renderAds(){renderAd("ad-trips");renderAd("ad-replay");}
 
 // ---------- emergency contacts ----------
@@ -1377,7 +1466,7 @@ function openCancellable(id){const n=$("importnote");setTab("trips");n.className
   const fail=m=>{n.className="note warn";n.textContent=m;};
   const go=k=>{const P=window.WBPremium;if(!P||!P.shareGet){if(k<50)return setTimeout(()=>go(k+1),200);return fail("Couldn't open this link. Update WakaBack and try again.");}
     P.shareGet(id).then(r=>{if(!r)return fail("This shared link was cancelled by the person who sent it.");
-      try{const t=decodeTrip(r.code);const ex=S.trips.find(x=>x.name===t.name&&x.created===t.created);if(ex){S.selId=ex.id;renderAll();}else addShared(t,n);
+      try{const t=decodeTrip(r.code);{const ph=photosOf({photos:r.photos});if(ph.length)t.photos=ph;}const ex=S.trips.find(x=>x.name===t.name&&x.created===t.created);if(ex){S.selId=ex.id;renderAll();}else addShared(t,n);
         n.className="note";n.textContent="Shared route added. Tap Replay to see it, or Go there again to follow it.";}catch(e){fail(e.message);}})
     .catch(e=>fail(/offline|network|fetch|unavailable|timeout/i.test(String(e&&(e.code||e.message)))?"Connect to the internet to open this shared route.":"Couldn't open this link right now. Try again later."));};
   go(0);}
@@ -1519,7 +1608,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 renderAppLock();if(alOn())lockNow();else document.documentElement.classList.remove("al-locked");
 
 window.WBApp={S,saveTrips,mk,pick,vDelete,voiceRelease,saveTripsRaw:list=>persistTrips(list),tripsReady,
-  setShareCid:id=>{SH.cid=id||null;if(SH.t)shText(shareMessage(SH.t,SH.live,SH.inc,SH.cid));},shareState:()=>({inc:SH.inc,cid:SH.cid,t:SH.t}),withPin,lockNow,kvGet,kvSet,storageWarn,renderAll,renderRec,renderAds,setTab,encodeTrip,decodeTrip,vGetAll,vPut,startGPS,recStart,recStop,openText,refreshSOS,
+  photosOf,shrinkPhoto,setShareCid:id=>{SH.cid=id||null;if(SH.t)shText(shareMessage(SH.t,SH.live,SH.inc,SH.cid));},shareState:()=>({inc:SH.inc,cid:SH.cid,t:SH.t}),withPin,lockNow,kvGet,kvSet,storageWarn,renderAll,renderRec,renderAds,setTab,encodeTrip,decodeTrip,vGetAll,vPut,startGPS,recStart,recStop,openText,refreshSOS,
   fmtDist,fmtDur,fmtClock,fmtDate,pathLen,SITE,lastKnown,say,NATIVE,IS_ANDROID,$,get contacts(){return CONTACTS;},voiceConsentGiven:()=>{try{return localStorage.getItem("wayback.voiceconsent.v1")==="yes";}catch(e){return false;}}};
 WBH("ready",{});
 })();
