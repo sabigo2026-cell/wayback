@@ -136,8 +136,10 @@
           h += `<div class="plans">${P.offerings.map((o, i) => `<button class="plan" data-pkg="${i}" type="button"><b>${esc(o.price)}</b><span>${esc(o.label)}</span></button>`).join("")}</div>
             <div class="row"><button class="linkbtn" id="pm-restore">Restore purchases</button></div>
             <p class="note">🔒 Pay only here, through ${A().IS_ANDROID ? "Google Play" : "the App Store"}. WakaBack never takes bank transfers, and never asks for your password or OTP.</p>`;
-        } else if (A().NATIVE) {
+        } else if (A().NATIVE && (A().IS_ANDROID ? CFG.revenuecat && CFG.revenuecat.android : CFG.revenuecat && CFG.revenuecat.ios)) {
           h += `<p class="note">Loading Premium plans…</p>`;
+        } else if (A().NATIVE) {
+          h += `<p class="note">Premium plans open soon. Your account is ready, and Premium will appear here as soon as payments start.</p>`;
         } else {
           h += `<p class="note">Get Premium in the WakaBack app from Google Play or the App Store. Once you're Premium, it works here too when you sign in.</p>`;
         }

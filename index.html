@@ -79,6 +79,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .tag{font-size:.7rem;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--signal);color:#1d1600;margin-left:6px;vertical-align:2px}
 .trip input{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);width:100%}
 .trip textarea.tnote-in{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);color:inherit;width:100%;min-height:76px;font:inherit;font-size:.9rem;resize:vertical}
+#locbar{position:absolute;left:8px;right:8px;top:8px;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.18);display:flex;align-items:center;gap:8px;background:#fdecea;color:#7a1c12;border:1px solid #f1b5ab;border-radius:12px;padding:8px 10px;font-size:.92rem;line-height:1.35}
+#locbar[hidden]{display:none}#locbar span{flex:1}#locbar .btn{background:#b3261e;color:#fff;border-color:#b3261e;white-space:nowrap}
+#locbar-x{background:none;border:0;color:inherit;font-size:1.05rem;cursor:pointer;padding:4px}
 .photos{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.photos img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;display:block}
 .photos .ph{position:relative}.photos .ph button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:none;background:#b3261e;color:#fff;font-weight:700;line-height:24px;padding:0;cursor:pointer}
 #photoview{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}#photoview[hidden]{display:none}
@@ -197,6 +200,7 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
   </header>
 
   <div class="mapwrap">
+    <div id="locbar" role="alert" hidden><span id="locbar-t">📍 Location is off. SOS can't send where you are.</span><button class="btn sm" id="locbar-on" type="button">Turn on</button><button type="button" id="locbar-x" aria-label="Hide for now">✕</button></div>
     <canvas id="map" aria-label="Route map"></canvas>
     <div class="maplabel" id="maplabel">Map</div>
     <div class="mapctl">
@@ -1168,12 +1172,49 @@ function smsLink(numbers,text){const b=encodeURIComponent(text);const to=(number
 function smsHref(text){return smsLink(CONTACTS.map(c=>c.phone),text);}
 
 // ---------- current position (for SOS) ----------
+// ---------- location ready on open ----------
+// When WakaBack opens: if the phone's Location is off, Android's own "Turn on device location?" box
+// appears (one tap). Then the GPS warms up while the app is on screen, so SOS already knows where you
+// are, to a few metres. It stops when WakaBack is closed or left alone for 5 minutes (battery).
+const LOC={warm:null,fix:null,state:"unknown",dismissed:false,asked:0,idleT:0};
+function locBar(){const b=$("locbar");if(!b)return;const off=LOC.state==="off"||LOC.state==="denied";
+  b.hidden=!off||LOC.dismissed;if(b.hidden)return;
+  $("locbar-t").textContent=LOC.state==="denied"?"📍 WakaBack isn't allowed to use your location. SOS can't send where you are.":"📍 Location is off. SOS can't send where you are.";}
+async function locCheck(ask){
+  if(NATIVE&&WN&&WN.locationStatus){try{const r=await WN.locationStatus();
+      if(!r.on){LOC.state="off";
+        if(ask&&WN.askLocationOn&&Date.now()-LOC.asked>30000){LOC.asked=Date.now();try{const a=await WN.askLocationOn();if(a&&a.on)LOC.state="on";}catch(e){}}}
+      else if(LOC.state==="off"||LOC.state==="unknown")LOC.state="on";}catch(e){}}
+  locBar();if(LOC.state!=="off")warmGPS(true);}
+function warmGPS(on){
+  if(!on||document.visibilityState==="hidden"||S.rec||S.back){if(LOC.warm){LOC.warm.stop();LOC.warm=null;}return;}
+  clearTimeout(LOC.idleT);LOC.idleT=setTimeout(()=>warmGPS(false),5*60000);
+  if(LOC.warm||!("geolocation" in navigator))return;
+  try{const id=navigator.geolocation.watchPosition(pos=>{const c=pos.coords;const p={lat:c.latitude,lon:c.longitude,t:pos.timestamp||Date.now(),acc:c.accuracy};
+      if(!LOC.fix||(p.acc||999)<=(LOC.fix.acc||999)+10||Date.now()-LOC.fix.t>20000)LOC.fix=p;
+      if(LOC.state!=="on"){LOC.state="on";locBar();}},
+    e=>{if(e.code===1){LOC.state="denied";locBar();warmGPS(false);}else if(e.code===2&&!NATIVE){LOC.state="off";locBar();}},
+    {enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+    LOC.warm={stop:()=>{try{navigator.geolocation.clearWatch(id);}catch(e){}}};}catch(e){}}
+async function locTurnOn(){
+  if(NATIVE&&WN){if(LOC.state==="denied"){
+      alert("Open Settings → Apps → WakaBack → Permissions → Location, and choose \"Allow only while using the app\".");return;}
+    try{const a=await WN.askLocationOn();if(a&&a.on){LOC.state="on";locBar();warmGPS(true);return;}if(a&&a.shown)return;}catch(e){}
+    try{await WN.openLocationSettings();}catch(e){}return;}
+  alert(LOC.state==="denied"?"Allow location for this website in your browser settings, then reload WakaBack.":"Turn on Location in your phone's quick settings (swipe down from the top), then come back.");}
+setTimeout(()=>{$("locbar-on").onclick=locTurnOn;$("locbar-x").onclick=()=>{LOC.dismissed=true;locBar();};
+  // wait for the battery / lock screens on first open, then check
+  setTimeout(()=>locCheck(true),1500);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")setTimeout(()=>locCheck(false),400);else warmGPS(false);});
+  ["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{if(LOC.state!=="off"&&LOC.state!=="denied"&&!S.rec&&!S.back)warmGPS(true);},{passive:true}));},0);
+function freshWarm(){const f=LOC.fix;return f&&Date.now()-f.t<60000&&(f.acc||999)<=100?f:null;}
 function lastKnown(){
   if(S.rec&&S.rec.cur)return S.rec.cur;if(S.back&&S.back.cur)return S.back.cur;return null;}
-function oneFix(cb){ // best GPS reading within ~20 s; stops early once it is good (±50 m)
+function oneFix(cb,goal){ // best GPS reading within ~20 s (30 s for SOS); stops early once it is good (±goal m, default 50)
+  goal=goal||50;
   let done=false,best=null,src=null,cbProgress=null;const finishFix=(p,err)=>{if(done)return;done=true;try{src&&src.stop();}catch(e){}clearTimeout(tm);cb(p,err);};
-  const tm=setTimeout(()=>finishFix(best,best?null:"timeout"),20000);
-  src=startGPS(p=>{if(!best||(p.acc||999)<(best.acc||999))best=p;if((p.acc||999)<=50)finishFix(p);if(cbProgress)cbProgress(best);},
+  const tm=setTimeout(()=>finishFix(best,best?null:"timeout"),goal<50?30000:20000);
+  src=startGPS(p=>{if(!best||(p.acc||999)<(best.acc||999))best=p;if((p.acc||999)<=goal)finishFix(p);if(cbProgress)cbProgress(best);},
     msg=>finishFix(best,/blocked|can't read/i.test(msg)?"denied":"nofix"),"sos");
   return {progress:f=>{cbProgress=f;}};}
 function lastTripPoint(){ // end of the most recent real trip in the last 12 hours
@@ -1199,7 +1240,7 @@ function openSOS(p,state){
   const text=sosMessage(p,state);SH.text=text;
   $("share").classList.add("sos");$("sh-title").textContent="Send SOS";
   let sub=CONTACTS.length?"Tap Send by SMS, then press Send in your messages app.":"Add emergency contacts in Help so SOS goes straight to them. For now, pick who to send it to.";
-  if(state==="finding")sub="Finding your location… You can already send, but waiting a few seconds adds where you are.";
+  if(state==="finding")sub=p&&p.acc?"Getting a more exact location (now about "+Math.round(p.acc)+" m)… You can already send.":"Finding your location… You can already send, but waiting a few seconds adds where you are.";
   else if(state==="denied")sub="Location is blocked. Allow location for WakaBack (or this website) in your phone's Settings, then tap SOS again. You can still send this message.";
   else if(p&&p.fromTrip)sub="GPS didn't answer in time, so this uses where your last trip ended. "+sub;
   $("sh-sub").textContent=sub;
@@ -1212,11 +1253,17 @@ function triggerSOS(){
   WBH("sos",{});
   try{navigator.vibrate&&navigator.vibrate([200,100,200]);}catch(e){}
   const p=lastKnown();if(p){openSOS(p);return;}
-  openSOS(null,"finding");setTimeout(()=>$("sh-sms").focus(),0);
+  if(LOC.state==="off"&&NATIVE&&WN&&WN.askLocationOn)WN.askLocationOn().then(a=>{if(a&&a.on){LOC.state="on";locBar();}}).catch(()=>{});
+  const w=freshWarm();
+  // Ready at once with the warmed-up position; keep improving it while the SOS screen is open.
+  if(w&&(w.acc||999)<=15){openSOS(w);}else{openSOS(w||null,"finding");}
+  setTimeout(()=>$("sh-sms").focus(),0);
   const stillOpen=()=>!$("share").hidden&&$("share").classList.contains("sos");
+  let shown=w;const better=q=>q&&(!shown||(q.acc||999)<(shown.acc||999)-2);
   const f=oneFix((fix,err)=>{if(!stillOpen())return;
-    if(fix){openSOS(fix);return;}const lt=lastTripPoint();openSOS(lt,lt?null:(err==="denied"?"denied":"failed"));});
-  f.progress(best=>{if(stillOpen()&&best)openSOS(best,"finding");});}
+    if(fix&&better(fix)){shown=fix;openSOS(fix);return;}if(shown){openSOS(shown);return;}
+    const lt=lastTripPoint();openSOS(lt,lt?null:(err==="denied"?"denied":"failed"));},15);
+  f.progress(best=>{if(stillOpen()&&better(best)){shown=best;openSOS(best,(best.acc||999)<=15?null:"finding");}});}
 // Tap SOS to open the SOS screen. Nothing is sent until the user presses Send.
 setTimeout(()=>{const el=$("sosbtn");el.addEventListener("click",triggerSOS);},0);
 
@@ -1497,7 +1544,8 @@ if(!NATIVE&&"serviceWorker" in navigator&&(location.protocol==="https:"||locatio
 
 // Open on the sample trip in replay so the first view shows what WakaBack does
 const RECOVERED=recoverSnap();
-setTab(RECOVERED||S.openShared||S.sharedErr||S.trips.some(t=>!t.sample)?"trips":"replay");
+// WakaBack always opens on Record (a shared trip that was just opened shows on Trips instead).
+setTab(RECOVERED||S.openShared||S.sharedErr?"trips":"record");
 if(RECOVERED){$("importnote").className="note";$("importnote").textContent="WakaBack closed during a recording. Your route so far was saved as “"+RECOVERED.name+"”.";}
 if(S.openShared){$("importnote").className="note";$("importnote").textContent="Shared route added. Tap Replay to see it, or Go there again to follow it.";}
 if(S.sharedErr){$("importnote").className="note warn";$("importnote").textContent=S.sharedErr;}
@@ -1608,7 +1656,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 renderAppLock();if(alOn())lockNow();else document.documentElement.classList.remove("al-locked");
 
 window.WBApp={S,saveTrips,mk,pick,vDelete,voiceRelease,saveTripsRaw:list=>persistTrips(list),tripsReady,
-  photosOf,shrinkPhoto,setShareCid:id=>{SH.cid=id||null;if(SH.t)shText(shareMessage(SH.t,SH.live,SH.inc,SH.cid));},shareState:()=>({inc:SH.inc,cid:SH.cid,t:SH.t}),withPin,lockNow,kvGet,kvSet,storageWarn,renderAll,renderRec,renderAds,setTab,encodeTrip,decodeTrip,vGetAll,vPut,startGPS,recStart,recStop,openText,refreshSOS,
+  photosOf,shrinkPhoto,LOC,setShareCid:id=>{SH.cid=id||null;if(SH.t)shText(shareMessage(SH.t,SH.live,SH.inc,SH.cid));},shareState:()=>({inc:SH.inc,cid:SH.cid,t:SH.t}),withPin,lockNow,kvGet,kvSet,storageWarn,renderAll,renderRec,renderAds,setTab,encodeTrip,decodeTrip,vGetAll,vPut,startGPS,recStart,recStop,openText,refreshSOS,
   fmtDist,fmtDur,fmtClock,fmtDate,pathLen,SITE,lastKnown,say,NATIVE,IS_ANDROID,$,get contacts(){return CONTACTS;},voiceConsentGiven:()=>{try{return localStorage.getItem("wayback.voiceconsent.v1")==="yes";}catch(e){return false;}}};
 WBH("ready",{});
 })();
