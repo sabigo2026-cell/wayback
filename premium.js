@@ -231,6 +231,29 @@
     for (let k = 0; k < 15; k++) { if (await P.cloud.premium(true)) { setPremium(true); P.msg = "Premium is active. Thank you!"; return; } await new Promise((r) => setTimeout(r, 3000)); }
     P.msg = "Payment received. Premium can take a few minutes to switch on. Tap “I've paid, check again”.";
   }
+  // ---------- business and event links paid through Google Play ----------
+  // Business: RevenueCat offering "business" (monthly and annual packages, entitlement "business").
+  // Event: one-time Google Play product "wakaback_event". The server switches the waiting link on.
+  P.placeStore = null;
+  async function placeStoreLoad() {
+    const rc = RC(); if (!rc || !P.rcReady) return null;
+    if (P.placeStore) return P.placeStore;
+    const out = { month: null, year: null, event: null };
+    try { const o = await rc.getOfferings(); const b = o && o.all && o.all.business; (b && b.availablePackages || []).forEach((pk) => {
+      if (/annual|year/i.test(pk.packageType || pk.identifier)) out.year = pk; else if (/month/i.test(pk.packageType || pk.identifier)) out.month = pk; }); } catch (e) {}
+    try { const r = await rc.getProducts({ productIdentifiers: ["wakaback_event"], type: "NON_SUBSCRIPTION" }); out.event = (r && r.products && r.products[0]) || null; } catch (e) {}
+    P.placeStore = out; return out;
+  }
+  async function buyPlace(kind, plan) {
+    const rc = RC(); const st = await placeStoreLoad(); if (!rc || !st) throw new Error("store unavailable");
+    try {
+      if (kind === "event") { if (!st.event) throw new Error("no product"); await rc.purchaseStoreProduct({ product: st.event }); }
+      else { const pk = plan === "year" ? st.year : st.month; if (!pk) throw new Error("no package"); await rc.purchasePackage({ aPackage: pk }); }
+    } catch (e) { if (e && (e.userCancelled || /cancel/i.test(e.message || ""))) return "cancelled"; throw e; }
+    for (let k = 0; k < 10; k++) { await P.cloud.premium(true); try { const mine = await P.cloud.myPlaces(); if (mine.some((p) => p.pay === "google" && p.kind === kind && p.status === "active" && p.paidUntil > Date.now())) return true; } catch (e) {} await new Promise((r) => setTimeout(r, 3000)); }
+    return false;
+  }
+
   async function restorePurchases() { const rc = RC(); if (!rc) return; await rc.restorePurchases(); const v = await P.cloud.premium(true); setPremium(v); P.msg = v ? "Premium restored." : "No Premium purchase found for this Google or Apple account."; }
 
   // ---------- online backup ----------
@@ -317,7 +340,7 @@
     }
     if (!rec || rec.demo) { box.innerHTML = ""; return; }
     if (canLive()) { box.innerHTML = `<div class="row"><button class="btn" id="lv-start" type="button">📡 Share live with family</button></div>`; $("lv-start").onclick = openLiveSheet; }
-    else if (ON) { box.innerHTML = `<div class="row"><button class="btn" id="lv-start" type="button">📡 Share live <span class="badge">Premium</span></button></div>`; $("lv-start").onclick = () => { app.setTab("help"); setTimeout(() => $("acctsec") && $("acctsec").scrollIntoView({ behavior: "smooth" }), 50); }; }
+    else if (ON) { box.innerHTML = `<div class="row"><button class="btn" id="lv-start" type="button">📡 Share live <span class="badge">Premium</span></button></div>`; $("lv-start").onclick = () => { app.openSettings("set-acct"); }; }
     else box.innerHTML = "";
   }
   function renderEta() {
@@ -357,7 +380,7 @@
     if (!P.live) return; const app = A();
     const eta = P.live.eta ? "\nI expect to arrive around " + app.fmtClock(P.live.eta) + "." : "";
     const text = (P.live.status === "sos" ? "SOS: I need help. Follow me live on WakaBack: " : "Follow my trip live on WakaBack: ") + liveLink(P.live.id) + eta +
-      (P.live.voice ? "\nYou can also hear our conversation (about 1 minute behind)." : "") + ((P.settings.emails || []).length ? "" : "\nOpen the link and tap “Notify me” to get an email if I'm late.") + (P.live.status === "sos" ? "" : "\nWakaBack · Go anywhere. Come back safe.");
+      (P.live.voice ? "\nYou can also hear our conversation (about 1 minute behind)." : "") + ((P.settings.emails || []).length ? "" : "\nOpen the link and tap “Notify me” to get an email if I'm late.") + (P.live.status === "sos" ? "" : (window.WBInvite ? WBInvite.line() : "\nWakaBack · Go anywhere. Come back safe."));
     app.openText("Send your live link", "Family can open it on any phone, with no app needed. SMS works without data.", text);
   }
   let flushing = false;
@@ -450,7 +473,7 @@
         await P.cloud.shareCreate(id, doc);
         made = id; rememberShare({ id, name: String(t.name || "Trip"), at: Date.now() });
         if (!cb.checked) return; app.setShareCid(id);
-        note.textContent = "✓ This message has a link you can cancel any time in Help → Your shared links. (It needs data to open.)" + (doc.photos ? " Photos included." : "");
+        note.textContent = "✓ This message has a link you can cancel any time in Premium & account → Your shared links (on the Record screen). It needs data to open." + (doc.photos ? " Photos included." : "");
       } catch (e) {
         cb.checked = false; app.setShareCid(null);
         note.textContent = /network|offline|fetch|unavailable/i.test(String(e && (e.code || e.message))) ? "No internet. Connect and try again, or send the normal message." : "Couldn't save the link. Try again.";
@@ -534,12 +557,13 @@
     if (!u) { u = document.createElement("div"); u.id = "pm-upsell"; u.className = "upsell warnbox"; v.insertBefore(u, v.firstChild); }
     u.innerHTML = `<span>⚠️ <b>Your trips are saved on this phone only.</b> If the phone is lost, stolen, damaged or reset, your trips and recordings are gone for good. ${ON ? "Premium keeps them safe online so you can get them back anytime, on any phone." : "Premium online backup is coming soon."}</span>${ON ? `<button class="btn sm primary" type="button">Keep my trips safe</button>` : ""}`;
     if (!ON) return;
-    u.querySelector("button").onclick = () => { A().setTab("help"); setTimeout(() => $("acctsec") && $("acctsec").scrollIntoView({ behavior: "smooth" }), 50); };
+    u.querySelector("button").onclick = () => A().openSettings("set-acct");
   }
 
   // ---------- hooks from the app ----------
   const hooks = {
     ready: () => { renderAcct(); renderLive(); renderUpsell(); },
+    acctOpen: () => { if (!P.busy) { try { renderAcct(); } catch (e) {} } },
     shareOpen: (d) => { try { shareOption(d || {}); } catch (e) { console.warn(e); } },
     recStart: () => { renderLive(); if (P.live && !P.live.audioId) { const r = A().S.rec; if (r && r.voice) P.live.audioId = r.voice.id; } },
     recFix: (p) => { if (!P.live) return; P.live.pending.push([p.lat, p.lon, p.t]); P.live.last = { lat: p.lat, lon: p.lon, acc: p.acc || null, t: p.t }; if (P.live.pending.length % 10 === 0) persistLive(); flushLive(false); },
@@ -557,7 +581,9 @@
     const V = window.WBVault; let r;
     if (V && V.on) { r = V.on(n, d); if (r !== undefined && !SHARED[n]) return r; }
     return hooks[n] ? hooks[n](d) : r;
-  }, fetchVoice, sync: () => syncNow(false), enabled: ON, perksHTML, shareGet,
+  }, fetchVoice, sync: () => syncNow(false), enabled: ON, perksHTML, shareGet, buyPlace,
+    recheck: async () => { if (!P.cloud || !P.user) return false; const v = await P.cloud.premium(true); setPremium(v); return v; },
+    placeStoreReady: () => { const st = P.placeStore; if (!st && P.rcReady) placeStoreLoad(); return !!(st && (st.month || st.year || st.event)); },
     // App lock "Forgot PIN?": proves the account password (needs internet)
     checkPassword: async (pw) => { if (!P.cloud || !P.user || !P.user.email) throw new Error("not signed in"); await P.cloud.signIn(P.user.email, pw); return true; },
     _state: P };

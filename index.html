@@ -82,6 +82,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 #locbar{position:absolute;left:8px;right:8px;top:8px;z-index:5;box-shadow:0 4px 14px rgba(0,0,0,.18);display:flex;align-items:center;gap:8px;background:#fdecea;color:#7a1c12;border:1px solid #f1b5ab;border-radius:12px;padding:8px 10px;font-size:.92rem;line-height:1.35}
 #locbar[hidden]{display:none}#locbar span{flex:1}#locbar .btn{background:#b3261e;color:#fff;border-color:#b3261e;white-space:nowrap}
 #locbar-x{background:none;border:0;color:inherit;font-size:1.05rem;cursor:pointer;padding:4px}
+.quick{display:flex;flex-direction:column;gap:6px}.qgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qgrid button{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:12px;padding:10px 12px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;min-height:48px}
+.qgrid button span{font-size:1.1rem}.qgrid button.wide{grid-column:1/-1}.qgrid button small{font-weight:400;color:var(--mut,#5b6b62);margin-left:auto;font-size:.78rem}
 .photos{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.photos img{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;display:block}
 .photos .ph{position:relative}.photos .ph button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:none;background:#b3261e;color:#fff;font-weight:700;line-height:24px;padding:0;cursor:pointer}
 #photoview{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}#photoview[hidden]{display:none}
@@ -239,6 +242,19 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
       <div class="banner" id="recbatt" hidden><span>Battery low. Send your location to family before your phone switches off.</span><div class="row"><button class="btn sm" id="recbattsend" type="button">Send my location now</button></div></div>
       <p class="note" id="recnote">Walk your route with the screen on. WakaBack saves a point every few metres and marks the places you stop for a minute or more. Everything stays on your phone.</p>
       <p class="tip" id="rectip">Recording a route for a visitor? Start at a place anyone can find, like a junction, bus stop, filling station, or big church or mosque. Then name the start when you share it.</p>
+      <div class="quick" id="quick"><div class="eyebrow">Your WakaBack</div><div class="qgrid">
+        <button type="button" data-open="set-acct"><span>⭐</span>Premium &amp; account</button>
+        <button type="button" data-open="set-contacts"><span>👥</span>Emergency contacts</button>
+        <button type="button" data-open="set-lock"><span>🔒</span>App lock</button>
+        <button type="button" data-open="set-battery"><span>🔋</span>Record when locked</button>
+        <button type="button" data-go="hidden"><span>🙈</span>Hidden trips</button>
+        <button type="button" data-go="links"><span>🔗</span>My shared links</button>
+        <button type="button" data-go="live"><span>📡</span>Share live</button>
+        <button type="button" data-go="guide"><span>❓</span>How to use</button>
+        <button type="button" data-go="find" class="wide"><span>🔎</span>Find places <small>Shops, hotels, events near you</small></button>
+        <button type="button" data-go="invite" class="wide"><span>📣</span>Tell a friend <small>Free Premium days for you both</small></button>
+        <button type="button" data-go="places" class="wide"><span>🏢</span>Business &amp; event links <small>Let customers and guests find you</small></button>
+      </div></div>
     </div>
 
     <div class="view" id="v-trips" hidden>
@@ -303,10 +319,33 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
         <p class="note" id="bk-note">Works without data or signal. The route is already on your phone.</p>
       </div>
     </div>
-    <div class="view help" id="v-help" hidden>
-      <section>
+    <div class="view" id="v-settings" hidden>
+      <div class="row"><button class="btn sm" id="set-back" type="button">← Back</button></div>
+      <section id="set-acct" class="setsec">
         <div id="acctsec"></div>
       </section>
+      <section id="set-contacts" class="setsec">
+        <h2>Emergency contacts</h2>
+        <p class="note">The people WakaBack texts when you tap SOS or tell family you've arrived. SMS works without data.</p>
+        <div class="contacts" id="contacts"></div>
+        <div class="row"><button class="btn sm primary" id="savecontacts" type="button">Save contacts</button><span class="note" id="contactsnote"></span></div>
+      </section>
+      <section id="set-lock" class="setsec">
+        <h2>App lock</h2>
+        <p class="note" id="al-status"></p>
+        <div class="row" id="al-btns"></div>
+      </section>
+      <section id="set-battery" class="setsec">
+        <h2>Record when locked</h2>
+        <p class="note">WakaBack keeps recording with the screen off and without data or network. Some phones (Tecno, Infinix, itel, Xiaomi and others) close apps to save battery, so change one setting once to make sure that never happens.</p>
+        <div class="eyebrow">Choose your phone</div>
+        <div class="brands" id="hb-brands"></div>
+        <ol class="steps" id="hb-steps"></ol>
+        <p class="tip" id="hb-tip"></p>
+        <div class="row"><button class="btn sm primary" id="helpopenset" type="button" hidden>Open WakaBack settings</button><button class="btn sm" id="showbattery" type="button" hidden>Show full guide</button></div>
+      </section>
+    </div>
+    <div class="view help" id="v-help" hidden>
       <section>
         <h2>Contact us</h2>
         <p class="note">Questions, problems or ideas for WakaBack? Email us and we'll reply.</p>
@@ -319,29 +358,9 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
         <div class="row"><a class="btn sm" href="mailto:wakabackapp@gmail.com?subject=Advert%20on%20WakaBack">Ask about adverts</a></div>
       </section>
       <section>
-        <h2>Emergency contacts</h2>
-        <p class="note">The people WakaBack texts when you tap SOS or tell family you've arrived. SMS works without data.</p>
-        <div class="contacts" id="contacts"></div>
-        <div class="row"><button class="btn sm primary" id="savecontacts" type="button">Save contacts</button><span class="note" id="contactsnote"></span></div>
-      </section>
-      <section>
         <h2>Stay safe from scammers</h2>
         <p class="note" style="color:var(--fg)"><b>WakaBack will never call, text, WhatsApp or email you asking for your password, PIN, OTP, recovery code or a bank transfer.</b></p>
-        <p class="note">Premium is paid only inside the app, through Google Play or the App Store. We never take bank transfers or payments through agents. Our only official email is <a href="mailto:wakabackapp@gmail.com">wakabackapp@gmail.com</a>. If anyone claiming to be WakaBack asks you for money or codes, it's a scam: please tell us.</p>
-      </section>
-      <section>
-        <h2>App lock</h2>
-        <p class="note" id="al-status"></p>
-        <div class="row" id="al-btns"></div>
-      </section>
-      <section>
-        <h2>Keep recording reliable</h2>
-        <p class="note">WakaBack keeps recording with the screen off and without data or network. Some phones (Tecno, Infinix, itel, Xiaomi and others) close apps to save battery, so change one setting once to make sure that never happens.</p>
-        <div class="eyebrow">Choose your phone</div>
-        <div class="brands" id="hb-brands"></div>
-        <ol class="steps" id="hb-steps"></ol>
-        <p class="tip" id="hb-tip"></p>
-        <div class="row"><button class="btn sm primary" id="helpopenset" type="button" hidden>Open WakaBack settings</button><button class="btn sm" id="showbattery" type="button" hidden>Show full guide</button></div>
+        <p class="note">Premium is paid only inside the app, through Google Play or the App Store. Business and event links are paid in the app, or through a Paystack link we send from wakabackapp@gmail.com. We never ask you to transfer money to a personal account, and we don't use agents. Our only official email is <a href="mailto:wakabackapp@gmail.com">wakabackapp@gmail.com</a>. If anyone claiming to be WakaBack asks you for money or codes, it's a scam: please tell us.</p>
       </section>
       <section>
         <h2>Your privacy</h2>
@@ -426,6 +445,14 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
     <p class="note" id="sh-to"></p>
     <p class="tip">SMS works without data, using network signal and airtime. WhatsApp needs data. In danger, call 112 first.</p>
     <div class="row"><button class="btn" id="sh-close" type="button">Close</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="infosheet" hidden role="dialog" aria-modal="true" aria-labelledby="is-title">
+  <div class="card">
+    <h2 id="is-title"></h2>
+    <div id="is-body"></div>
+    <div class="row" id="is-btns"></div>
   </div>
 </div>
 
@@ -970,7 +997,7 @@ setTimeout(()=>{["photo-cam","photo-pick"].forEach(id=>{$(id).onchange=async e=>
   try{cb(await shrinkPhoto(f));}catch(x){cb(null,"Couldn't use that photo. Try another one.");}};});},0);
 function premiumPhotosNote(){const n=document.createElement("p");n.className="note";n.style.margin="0";
   if(window.WBPremium&&WBPremium.enabled){n.innerHTML='📷 Add up to 2 photos, like the gate or a landmark. <a href="#">Photos come with Premium.</a>';
-    n.querySelector("a").onclick=e=>{e.preventDefault();setTab("help");setTimeout(()=>{const s=$("acctsec");s&&s.scrollIntoView({behavior:"smooth"});},60);};}
+    n.querySelector("a").onclick=e=>{e.preventDefault();openSettings("set-acct");};}
   else n.textContent="📷 Photos of the gate or a landmark are coming with Premium.";return n;}
 function showNote(id,t){const el=$(id);if(!el)return;const n=noteOf(t);el.hidden=!n;el.textContent=n?"📝 "+n:"";}
 // encodeTrip(t) never includes the note. encodeTrip(t,true) adds it as an extra part that older
@@ -1015,7 +1042,7 @@ function shareMessage(t,live,inc,cid){
     (cid?"\nFollow it in WakaBack: "+SITE+"#c="+cid+"\n(Needs data to open.)":
     "\nFollow it in WakaBack: "+SITE+"#t="+code+
     "\nNo data? Copy this whole message into WakaBack > Trips > Open a shared trip.")+
-    "\nWakaBack · Go anywhere. Come back safe.";}
+    (window.WBInvite?WBInvite.line():"\nWakaBack · Go anywhere. Come back safe.");}
 // Share sheet
 const SH={text:"",t:null,live:false,inc:false,rebuild:null,cid:null};
 // "Include my note": off by default, the person sharing decides each time.
@@ -1076,7 +1103,7 @@ function renderTrips(){
     const r=document.createElement("div");r.className="row";
     r.append(mk("Replay","btn sm primary",()=>{pick(t.id);setTab("replay");}),mk("Take me back","btn sm",()=>{pick(t.id);setDir("back");setTab("back");}),mk("Go there again","btn sm",()=>{pick(t.id);setDir("there");setTab("back");}),
       mk("Share","btn sm",()=>{pick(t.id);openShare(t,false);}),...(t.shared?[dirLink(t)]:[]),mk(noteOf(t)||photosOf(t).length?"Rename / note":(isPremium()?"Rename / note / photos":"Rename / add note"),"btn sm",()=>{S.editId=t.id;renderTrips();}),
-      ...(WBH("tripButtons",t)||[]),mk("Delete","btn sm danger",()=>{S.confirmId=t.id;renderTrips();}));
+      ...(WBH("tripButtons",t)||[]),...(!t.sample&&!t.shared&&window.WBPlaces&&window.WBPremium&&WBPremium.enabled?[mk("🏢 Business link","btn sm",()=>WBPlaces.openCreate(t))]:[]),mk("Delete","btn sm danger",()=>{S.confirmId=t.id;renderTrips();}));
     c.appendChild(r);
     if(S.confirmId===t.id){const q=document.createElement("div");q.className="row";q.style.alignItems="center";const s=document.createElement("span");s.className="note warn";s.textContent=t.audio?"Delete this trip and its voice recording for good?":"Delete this trip for good?";
       q.append(s,mk("Delete","btn sm danger",()=>withPin("Enter your PIN to delete this trip",()=>{if(t.audio){if(VP.tripId===t.id)voiceRelease();vDelete(t.audio.id);}WBH("tripDeleted",t);S.trips=S.trips.filter(x=>x.id!==t.id);if(S.selId===t.id)S.selId=S.trips[0]?S.trips[0].id:null;S.confirmId=null;saveTrips();if(S.back&&S.back.G.id===t.id)backEnd();renderAll();})),mk("Keep","btn sm",()=>{S.confirmId=null;renderTrips();}));c.appendChild(q);}
@@ -1123,7 +1150,7 @@ function renderAd(slotId){
   if(ADS_HIDDEN){ // a gentle reminder after ✕, only where adverts would have been
     if(eligibleAds().length&&window.WBPremium&&WBPremium.enabled){const n=document.createElement("p");n.className="note";n.style.margin="0";
       n.innerHTML='Adverts hidden for now. <a href="#" class="adpremium">Premium removes them for good.</a>';
-      n.querySelector("a").onclick=e=>{e.preventDefault();setTab("help");setTimeout(()=>{const s=$("acctsec");s&&s.scrollIntoView({behavior:"smooth"});},60);};slot.appendChild(n);}
+      n.querySelector("a").onclick=e=>{e.preventDefault();openSettings("set-acct");};slot.appendChild(n);}
     return;}
   const list=eligibleAds();if(!list.length)return;
   if(!(slotId in adPick)||!list.includes(adPick[slotId]))adPick[slotId]=list[Math.floor(Math.random()*list.length)];
@@ -1239,7 +1266,7 @@ function openSOS(p,state){
   SOSLAST=[p,state];{const g=sosTrip();if(g)noteOption(g,"Add my note from “"+g.name+"”",()=>sosMessage(SOSLAST[0],SOSLAST[1]));else noteOption(null);}
   const text=sosMessage(p,state);SH.text=text;
   $("share").classList.add("sos");$("sh-title").textContent="Send SOS";
-  let sub=CONTACTS.length?"Tap Send by SMS, then press Send in your messages app.":"Add emergency contacts in Help so SOS goes straight to them. For now, pick who to send it to.";
+  let sub=CONTACTS.length?"Tap Send by SMS, then press Send in your messages app.":"Add emergency contacts (Record screen → Emergency contacts) so SOS goes straight to them. For now, pick who to send it to.";
   if(state==="finding")sub=p&&p.acc?"Getting a more exact location (now about "+Math.round(p.acc)+" m)… You can already send.":"Finding your location… You can already send, but waiting a few seconds adds where you are.";
   else if(state==="denied")sub="Location is blocked. Allow location for WakaBack (or this website) in your phone's Settings, then tap SOS again. You can still send this message.";
   else if(p&&p.fromTrip)sub="GPS didn't answer in time, so this uses where your last trip ended. "+sub;
@@ -1269,7 +1296,7 @@ setTimeout(()=>{const el=$("sosbtn");el.addEventListener("click",triggerSOS);},0
 
 // ---------- "I've arrived" message ----------
 function arrivedMessage(t,inc){const end=t.points[t.points.length-1];const at=end.lat.toFixed(5)+","+end.lon.toFixed(5);
-  return "I arrived safely at "+fmtClock(end.t)+" (WakaBack).\nI'm here: https://maps.google.com/?q="+at+" ("+at+")"+(inc?noteLine(t):"")+"\nMy route: "+SITE+"#t="+encodeTrip(t,inc);}
+  return "I arrived safely at "+fmtClock(end.t)+" (WakaBack).\nI'm here: https://maps.google.com/?q="+at+" ("+at+")"+(inc?noteLine(t):"")+"\nMy route: "+SITE+"#t="+encodeTrip(t,inc)+(window.WBInvite?WBInvite.line():"");}
 function openArrived(t){SH.toContacts=true;noteOption(t,null,()=>arrivedMessage(t,SH.inc));const text=arrivedMessage(t,SH.inc);SH.text=text;$("share").classList.remove("sos");$("sh-call").hidden=true;
   $("sh-title").textContent="Tell family you arrived";$("sh-sub").textContent="So they know you're safe, and where you ended up.";
   $("sh-msg").textContent=text;$("sh-len").textContent=text.length+" characters, about "+Math.ceil(text.length/153)+" SMS";
@@ -1371,8 +1398,41 @@ function withBatteryCheck(action){if(batteryDone()){action();return;}showBattery
 
 // ---------- tabs ----------
 function setDir(d){if(S.dir===d)return;S.dir=d;voicePause();if(S.back)backEnd();renderBack();draw();}
+// ---------- "Your WakaBack" box: Premium features and the guide ----------
+function isPremium(){try{const P=window.WBPremium;return !!(P&&P.enabled&&P._state&&P._state.premium);}catch(e){return false;}}
+function infoSheet(title,html,btns){$("is-title").textContent=title;$("is-body").innerHTML=html;const r=$("is-btns");r.innerHTML="";
+  (btns||[]).forEach(([label,cls,fn])=>{const b=document.createElement("button");b.type="button";b.className="btn"+(cls?" "+cls:"");b.textContent=label;b.onclick=()=>{$("infosheet").hidden=true;if(fn)fn();};r.appendChild(b);});
+  $("infosheet").hidden=false;}
+setTimeout(()=>{$("infosheet").onclick=e=>{if(e.target.id==="infosheet")$("infosheet").hidden=true;};},0);
+const PREMIUM_FEATURES={
+  hidden:["🙈 Hidden trips","Lock private trips behind a separate password. Their route, note, photos and voice are encrypted on your phone, so nobody who opens WakaBack can see them."],
+  links:["🔗 My shared links","See every route and live link you've sent, and cancel any of them. After you cancel, the link stops working for whoever has it."],
+  live:["📡 Share live","Family watch you move on a map, with no app needed, and get an email if you're late, your phone goes silent, you press SOS, or you arrive."]};
+function upgradeSheet(k){const [t,d]=PREMIUM_FEATURES[k];const on=window.WBPremium&&WBPremium.enabled;
+  infoSheet(t,'<p class="note" style="color:var(--fg)">'+d+'</p><p class="note"><b>This is a Premium feature.</b> '+(on?"Upgrade to use it. Premium also backs up your trips and removes adverts.":"Premium is coming soon.")+'</p>',
+    on?[["See Premium","primary",()=>openSettings("set-acct")],["Not now","",null]]:[["OK","primary",null]]);}
+function quickGo(k){
+  if(k==="places"){if(window.WBPlaces)WBPlaces.openMine();return;}
+  if(k==="invite"){if(window.WBInvite)WBInvite.tellFriend();return;}
+  if(k==="find"){if(window.WBPlaces)WBPlaces.openFind();return;}
+  if(k==="guide")return infoSheet("❓ How to use WakaBack",'<ol class="steps">'+
+    '<li><b>Record:</b> tap <b>Start recording</b>, then lock your phone and go. It works without data.</li>'+
+    '<li><b>Take me back:</b> on <b>Trips</b>, tap <b>Take me back</b> on a trip. WakaBack talks you back along the same path, turn by turn.</li>'+
+    '<li><b>Go there again:</b> follows a trip from its start to where it ended, for example to visit the same house again.</li>'+
+    '<li><b>Share a route:</b> tap <b>Share</b> on a trip and send it by WhatsApp or SMS. Name the start point so a visitor can find it.</li>'+
+    '<li><b>SOS:</b> the red button sends your location to your emergency contacts by SMS or WhatsApp.</li>'+
+    '<li><b>Replay:</b> watch a trip again on the map, with the places you stopped.</li></ol>',[["Got it","primary",null]]);
+  if(!isPremium())return upgradeSheet(k);
+  if(k==="links")return openSettings("set-acct");
+  if(k==="hidden"){setTab("trips");setTimeout(()=>{const b=document.querySelector("#pv-entry button");if(b){b.scrollIntoView({behavior:"smooth",block:"center"});b.click();}},150);return;}
+  if(k==="live"){if(S.rec&&!S.rec.demo){setTab("record");setTimeout(()=>{const b=$("lv-start");if(b)b.click();},100);return;}
+    return infoSheet("📡 Share live","<p class=\"note\" style=\"color:var(--fg)\">Start recording a trip first. Then tap <b>📡 Share live with family</b> on the Record screen and choose who gets the link.</p>",
+      [["Start recording","primary",()=>{setTab("record");$("recstart").click();}],["Not now","",null]]);}}
+// Settings (Premium, contacts, App lock, battery) open from the "Your WakaBack" box on Record, one section at a time.
+function openSettings(id){const back=S.tab==="settings"?S.setBack:S.tab;setTab("settings");S.setBack=back||"record";
+  document.querySelectorAll("#v-settings .setsec").forEach(x=>x.hidden=x.id!==id);if(id==="set-acct")WBH("acctOpen");window.scrollTo(0,0);}
 function setTab(tab){S.tab=tab;document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
-  ["record","trips","replay","back","help"].forEach(v=>$("v-"+v).hidden=v!==tab);$("helpbtn").setAttribute("aria-pressed",String(tab==="help"));if(tab!=="replay")pausePlay();renderAll();}
+  ["record","trips","replay","back","help","settings"].forEach(v=>$("v-"+v).hidden=v!==tab);$("helpbtn").setAttribute("aria-pressed",String(tab==="help"));if(tab!=="replay")pausePlay();renderAll();}
 function renderAll(){renderAds();const t=sel();$("chip").textContent=t?t.name:"No trip selected";renderRec();renderTrips();renderReplay();renderBack();draw();}
 
 // ---------- map drawing ----------
@@ -1490,6 +1550,9 @@ $("bk-voice").onclick=()=>{VOICE.on=!VOICE.on;try{localStorage.setItem(VKEY,VOIC
   if(VOICE.on)say("Voice directions on.",true);else{try{TTS?TTS.stop():window.speechSynthesis&&window.speechSynthesis.cancel();}catch(e){}}};
 renderVoiceBtn();
 $("helpbtn").onclick=()=>setTab(S.tab==="help"?"trips":"help");
+document.querySelectorAll("#quick [data-open]").forEach(b=>b.onclick=()=>openSettings(b.dataset.open));
+document.querySelectorAll("#quick [data-go]").forEach(b=>b.onclick=()=>quickGo(b.dataset.go));
+$("set-back").onclick=()=>setTab(S.setBack||"record");
 $("copymail").onclick=()=>copyText("wakabackapp@gmail.com",$("mail1"),{set textContent(v){$("copymail").textContent=v==="Copy code"?"Copy email":v;}});
 loadAds();
 $("bk-dir").onclick=e=>{const b=e.target.closest("button");if(b)setDir(b.dataset.d);};
@@ -1656,13 +1719,16 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 renderAppLock();if(alOn())lockNow();else document.documentElement.classList.remove("al-locked");
 
 window.WBApp={S,saveTrips,mk,pick,vDelete,voiceRelease,saveTripsRaw:list=>persistTrips(list),tripsReady,
-  photosOf,shrinkPhoto,LOC,setShareCid:id=>{SH.cid=id||null;if(SH.t)shText(shareMessage(SH.t,SH.live,SH.inc,SH.cid));},shareState:()=>({inc:SH.inc,cid:SH.cid,t:SH.t}),withPin,lockNow,kvGet,kvSet,storageWarn,renderAll,renderRec,renderAds,setTab,encodeTrip,decodeTrip,vGetAll,vPut,startGPS,recStart,recStop,openText,refreshSOS,
-  fmtDist,fmtDur,fmtClock,fmtDate,pathLen,SITE,lastKnown,say,NATIVE,IS_ANDROID,$,get contacts(){return CONTACTS;},voiceConsentGiven:()=>{try{return localStorage.getItem("wayback.voiceconsent.v1")==="yes";}catch(e){return false;}}};
+  photosOf,shrinkPhoto,LOC,openSettings,setDir,setShareCid:id=>{SH.cid=id||null;if(SH.t)shText(shareMessage(SH.t,SH.live,SH.inc,SH.cid));},shareState:()=>({inc:SH.inc,cid:SH.cid,t:SH.t}),withPin,lockNow,kvGet,kvSet,storageWarn,renderAll,renderRec,renderAds,setTab,encodeTrip,decodeTrip,vGetAll,vPut,startGPS,recStart,recStop,openText,refreshSOS,
+  fmtDist,fmtDur,fmtClock,fmtDate,pathLen,SITE,lastKnown,say,NATIVE,IS_ANDROID,$,WN,sendWhatsApp:text=>{if(NATIVE&&WN){WN.shareText({text,package:"com.whatsapp"}).catch(()=>WN.shareText({text,package:"com.whatsapp.w4b"})).catch(()=>WN.shareText({text})).catch(()=>{});}else window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener");},get contacts(){return CONTACTS;},voiceConsentGiven:()=>{try{return localStorage.getItem("wayback.voiceconsent.v1")==="yes";}catch(e){return false;}}};
 WBH("ready",{});
 })();
 </script>
 <script src="premium-config.js"></script>
 <script src="premium.js"></script>
+<script src="places.js"></script>
+<script src="qr.js"></script>
+<script src="invite.js"></script>
 <script src="vault.js"></script>
 </body>
 </html>

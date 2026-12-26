@@ -303,7 +303,7 @@
     const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
     const P = PM();
     on("pv-x", closeSheet);
-    on("pv-up", () => { closeSheet(); A().setTab("help"); setTimeout(() => { const s = $("acctsec"); s && s.scrollIntoView({ behavior: "smooth" }); }, 60); });
+    on("pv-up", () => { closeSheet(); A().openSettings("set-acct"); });
     on("pv-back", () => show("unlock", { err: "", msg: "" }));
     on("pv-usecode", () => show("usecode", { err: "", msg: "" }));
     on("pv-forgot", () => show("forgot", { err: "", msg: "" }));
