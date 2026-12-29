@@ -8,7 +8,7 @@
   const PR = () => window.WBPremium;
   const CFG = window.WAKA_CONFIG || {};
   const PRICES = Object.assign({ month: "₦3,000", year: "₦30,000", event: "₦3,000" }, CFG.placePrices || {});
-  const SITE = "https://sabigo2026-cell.github.io/wayback/";
+  const SITE = "https://wakaback.app/";
   // Play Store link, once WakaBack is listed (premium-config.js: appUrl). Until then visitors are shown how to add the page to their phone.
   const APP_URL = CFG.appUrl || "";
   const CATS = ["Restaurant or food", "Hotel or guest house", "Church", "Mosque", "School", "Clinic or hospital", "Shop or market stall", "Event centre", "Office", "Estate or house", "Workshop or mechanic", "Other"];
@@ -120,7 +120,7 @@
       $("pl-payw").innerHTML = `<div class="f" style="font-size:.88rem;font-weight:600">How you'll pay</div>
         <div class="seg">${g ? `<button class="btn sm" data-pay="google">Google Play</button>` : ""}<button class="btn sm" data-pay="paystack">${PS.ready ? "Card, transfer or USSD" : "Paystack link"}</button></div>
         <p class="note">${F.pay === "google" ? "You pay now in the app. The link goes live straight away." : PS.ready ? "You pay now on Paystack's secure page (card, bank transfer or USSD). The link goes live straight away." : "We email you a Paystack payment link (card, bank transfer or USSD) within a few hours. The link goes live once the payment is confirmed."}
-        🔒 WakaBack only takes payment in the app or through a Paystack link sent from wakabackapp@gmail.com.</p>`;
+        🔒 WakaBack only takes payment in the app or through a Paystack link sent from wakabackapp@gmail.com. <a href="${SITE}terms.html" target="_blank" rel="noopener">Prices, terms and refunds</a></p>`;
       $("pl-payw").querySelectorAll("[data-pay]").forEach((x) => { x.setAttribute("aria-pressed", String(x.dataset.pay === F.pay)); x.onclick = () => { F.pay = x.dataset.pay; paint(); }; });
       const ph = $("pl-photos"); ph.innerHTML = "";
       const list = document.createElement("div"); list.className = "photos";
@@ -322,6 +322,7 @@
       const first = !p.everPaid, ev = p.kind === "event";
       const b2 = show(`<h2>${p.status === "pending" ? "Pay for" : "Renew"} ${esc(p.name)}</h2>
         <p class="note" style="color:var(--fg)">Pay by card, bank transfer or USSD on Paystack's secure page. Your link goes live straight away.</p>
+        <p class="note">By paying you agree to WakaBack's <a href="${SITE}terms.html" target="_blank" rel="noopener">terms and refund policy</a>.</p>
         ${!ev && p.status === "active" && p.paidUntil > Date.now() ? `<p class="note">The new time is added to the ${esc(day(p.paidUntil))} end date.</p>` : ""}`);
       b2.appendChild(row(
         ev ? btn("Pay " + PRICES.event.replace(" per event", ""), "primary", () => payPaystack(p.id, "event"))

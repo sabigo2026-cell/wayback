@@ -5,7 +5,7 @@
 (function () {
   const A = () => window.WBApp;
   const PR = () => window.WBPremium;
-  const SITE = "https://sabigo2026-cell.github.io/wayback/";
+  const SITE = "https://wakaback.app/";
   const FROM_KEY = "wakaback.invite.from.v1", MINE_KEY = "wakaback.invite.mine.v1", DONE_KEY = "wakaback.invite.done.v1";
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

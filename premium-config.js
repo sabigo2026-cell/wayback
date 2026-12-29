@@ -13,5 +13,5 @@ window.WAKA_CONFIG = {
   revenuecat: { android: "", ios: "" },   // RevenueCat public SDK keys (goog_… and appl_…)
   appCheck: { recaptchaSiteKey: "" },     // App Check (PREMIUM-SETUP.md, Part 6): the reCAPTCHA v3 *site* key
   entitlement: "premium",                  // RevenueCat entitlement name
-  liveUrl: "https://sabigo2026-cell.github.io/wayback/live.html"
+  liveUrl: "https://wakaback.app/live.html"
 };

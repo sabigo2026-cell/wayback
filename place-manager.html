@@ -46,7 +46,7 @@ a{color:var(--accent)}
   const $=id=>document.getElementById(id);
   const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const day=ms=>ms?new Date(ms).toLocaleDateString([], {day:"numeric",month:"short",year:"numeric"}):"-";
-  const SITE="https://sabigo2026-cell.github.io/wayback/";
+  const SITE="https://wakaback.app/";
   const PRICE={month:"₦3,000/month",year:"₦30,000/year",event:"₦3,000 event"};
   let cloud=null, status="pending";
   try{cloud=window.WBCloud.create(window.WAKA_CONFIG||{});}catch(e){$("lerr").textContent="Firebase isn't set up in premium-config.js.";return;}
