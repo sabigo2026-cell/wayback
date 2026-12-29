@@ -129,6 +129,32 @@
     app.voiceRelease(); app.renderAll(); renderBar(); pushSoon();
   }
 
+  // ---------- turn off: every hidden trip back to normal, password and recovery code removed ----------
+  const CLEAN_KEY = "wakaback.vault.cleanup.v1";
+  async function turnOff() {
+    if (!V.open || !M) return 0;
+    const app = A(), trips = app.S.trips.slice();
+    for (const t of trips) { try { await unhideTrip(t); } catch (e) { console.warn("unhide failed", t.id, e); } }
+    const ids = Object.keys(M.items).concat(M.deleted || []);
+    M = null; saveM();
+    try { localStorage.setItem(CLEAN_KEY, JSON.stringify({ ids, at: Date.now() })); } catch (e) {}
+    lock();
+    cleanup();
+    if (window.WBPremium && WBPremium.sync) setTimeout(() => WBPremium.sync(), 800); // back up the trips that are normal again
+    return trips.length;
+  }
+  // Remove the locked copies from the account (retried next time if offline)
+  async function cleanup() {
+    let job = null; try { job = JSON.parse(localStorage.getItem(CLEAN_KEY) || "null"); } catch (e) {}
+    const P = PM(); if (!job || !P.user || !P.cloud || M) return;
+    try {
+      for (const id of job.ids) await P.cloud.vaultDelete(id).catch(() => {});
+      if (P.cloud.vaultMetaDelete) await P.cloud.vaultMetaDelete();
+      if (P.cloud.escrowDrop) await P.cloud.escrowDrop().catch(() => {});
+      localStorage.removeItem(CLEAN_KEY);
+    } catch (e) { console.warn("hidden trips cleanup will retry", e); }
+  }
+
   // ---------- open / lock ----------
   async function openVault(raw) {
     const app = A(); V.raw = raw; V.key = await importVK(raw);
@@ -270,6 +296,17 @@
       ${msg}<div class="row"><button class="btn primary" id="pv-go" type="button">${V.pendingHide ? "Hide trip" : "Open"}</button><button class="btn" id="pv-x" type="button">Cancel</button></div>
       <div class="links"><button class="linkbtn" id="pv-usecode" type="button">Use my recovery code</button>
       ${M && M.mode === "recover" ? `<button class="linkbtn" id="pv-forgot" type="button">Forgot private password? Reset by email</button>` : ""}</div>`;
+    else if (V.view === "manage") c.innerHTML = `<h2>⚙️ Hidden trips settings</h2>
+      <div class="row" style="flex-direction:column;align-items:stretch">
+      <button class="btn" id="pv-chpw" type="button">🔑 Change private password</button>
+      <button class="btn danger" id="pv-off" type="button">🔓 Turn off Hidden trips</button></div>
+      <p class="note">Turning off moves all your hidden trips back to your normal trips and removes the private password.</p>
+      ${msg}<div class="row"><button class="btn" id="pv-x" type="button">Close</button></div>`;
+    else if (V.view === "turnoff") c.innerHTML = `<h2>Turn off Hidden trips?</h2>
+      <p class="note" style="color:var(--fg)">Your <b>${A().S.trips.length}</b> hidden trip${A().S.trips.length === 1 ? "" : "s"} will move back to your normal Trips list, with their notes, photos and voice. Nothing is deleted.</p>
+      <p class="note">After this, anyone who opens WakaBack on this phone${PM().user ? " or signs in to your account" : ""} can see them. Your private password and recovery code will stop working. You can turn Hidden trips on again any time with a new password.</p>
+      <form id="pv-form"><input type="password" id="pv-pw" placeholder="Type your private password to confirm" autocomplete="current-password" aria-label="Private password"></form>
+      ${msg}<div class="row"><button class="btn danger" id="pv-go" type="button">Turn off and show all trips</button><button class="btn" id="pv-cx" type="button">Cancel</button></div>`;
     else if (V.view === "usecode") c.innerHTML = `<h2>Use your recovery code</h2>
       <input type="text" id="pv-rc" placeholder="WAKA-XXXX-XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" aria-label="Recovery code">
       ${msg}<div class="row"><button class="btn primary" id="pv-go" type="button">Open</button><button class="btn" id="pv-back" type="button">Back</button></div>`;
@@ -329,6 +366,20 @@
       if (t) { await hideTrip(t, await importVK(raw)); closeSheet(); flash("Trip hidden. Open it from 🔒 Hidden trips."); return; }
       closeSheet(); await openVault(raw);
     });
+    if (V.view === "manage") {
+      on("pv-chpw", () => show("newpw", { err: "", msg: "" }));
+      on("pv-off", () => show("turnoff", { err: "", msg: "" }));
+    }
+    if (V.view === "turnoff") {
+      on("pv-cx", () => show("manage", { err: "", msg: "" }));
+      on("pv-go", async () => {
+        const pw = $("pv-pw").value; if (!pw) return err("Type your private password to confirm.");
+        busyBtn();
+        try { await keyFromPassword(pw); } catch (e) { return err("That private password isn't right."); }
+        const n = await turnOff();
+        closeSheet(); flash(n + " trip" + (n === 1 ? " is" : "s are") + " back in your Trips list. Hidden trips are turned off.");
+      });
+    }
     if (V.view === "usecode") on("pv-go", async () => {
       busyBtn(); let raw;
       try { raw = await keyFromCode($("pv-rc").value); } catch (e) { return err("That recovery code isn't right. Check each letter."); }
@@ -338,7 +389,8 @@
       const a = $("pv-p1").value, b = $("pv-p2").value;
       if (a.length < 6) return err("Use at least 6 characters."); if (a !== b) return err("The two passwords don't match.");
       busyBtn(); const raw = V.raw; const code = await rekey(raw, a);
-      show("code", { code, err: "", msg: "", afterCode: () => openVault(raw) });
+      const wasOpen = V.open;
+      show("code", { code, err: "", msg: "", afterCode: wasOpen ? () => flash("Private password changed.") : () => openVault(raw) });
     });
     if (V.view === "forgot") {
       cooldown($("pv-req"), V.nextAt);
@@ -388,8 +440,9 @@
     if (!V.open) { if (b) b.remove(); renderEntry(); return; }
     if (!b) { b = document.createElement("div"); b.id = "pvbar"; const panel = document.querySelector(".app .panel"); panel && panel.insertBefore(b, panel.firstChild); }
     const n = A().S.trips.length;
-    b.innerHTML = `<span>🔒 Hidden trips (${n})</span><button class="btn sm" id="pv-home" type="button">🏠 Home</button>`;
+    b.innerHTML = `<span>🔒 Hidden trips (${n})</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" id="pv-set" type="button">⚙️ Settings</button><button class="btn sm" id="pv-home" type="button">🏠 Home</button></span>`;
     $("pv-home").onclick = lock;
+    $("pv-set").onclick = () => show("manage", { err: "", msg: "" });
     renderEntry();
   }
 
@@ -407,7 +460,7 @@
       return [app.mk("🙈 Hide", "btn sm", () => { if (!M) show("setup", { pendingHide: t, err: "", msg: "" }); else show("unlock", { pendingHide: t, err: "", msg: "" }); })];
     },
     vaultRows: (t) => (V.open && t.private && t.audio && V.key ? plainRows(t.audio.id, V.key, t.audio.mime) : undefined),
-    signedIn: () => { pull(); push(); },
+    signedIn: () => { cleanup(); pull(); push(); },
   };
   window.WBVault = { on: (n, d) => (hooks[n] ? hooks[n](d) : undefined), isOpen: () => V.open, lock, renderEntry, _m: () => M };
   const boot = () => {
