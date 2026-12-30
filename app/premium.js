@@ -237,6 +237,7 @@
     try { A().renderAds(); } catch (e) {}
     renderAcct(); renderLive(); renderUpsell(); if (window.WBVault) WBVault.renderEntry();
     if (P.premium && !was) { syncNow(false); if (window.WBVault) WBVault.on("signedIn"); }
+    if (!P.premium) setTimeout(restoreFree, 1500);
   }
   let RCP = null;
   const RC = () => { const C = window.Capacitor; if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
@@ -309,8 +310,20 @@
           }
         }
       }
-      // bring back trips from the account that aren't on this phone (new phone, reinstall)
+      if (await bringBack(app)) changed = true;
+      P.sync.last = Date.now(); save(YKEY, String(P.sync.last));
+      if (manual) P.msg = "Backup complete.";
+      if (changed) { app.S.trips.sort((a, b) => (b.created || 0) - (a.created || 0)); app.saveTrips(); app.renderAll(); }
+    } catch (e) { if (changed) { try { app.saveTrips(); } catch (x) {} } // keep what was already backed up
+      P.sync.err = /network|fetch|offline/i.test(String(e && (e.code || e.message))) ? "Backup will continue when you have data." : "Backup didn't finish. It will try again."; console.warn(e); }
+    P.sync.busy = false; renderAcct(); renderUpsell();
+  }
+  // Bring back trips from the account that aren't on this phone (new phone, reinstall).
+  // Works with or without Premium: trips backed up while someone had Premium stay theirs for good.
+  async function bringBack(app) {
+    let changed = false;
       const remote = await P.cloud.listTrips();
+      P.sync.online = remote.length;
       const have = new Set(app.S.trips.map((t) => t.id));
       for (const r of remote) {
         if (have.has(r.id)) continue;
@@ -322,15 +335,24 @@
           app.S.trips.push(t); changed = true;
         } catch (e) {}
       }
-      if (changed) { app.S.trips.sort((a, b) => (b.created || 0) - (a.created || 0)); app.saveTrips(); app.renderAll(); }
-      P.sync.last = Date.now(); save(YKEY, String(P.sync.last));
-      if (manual) P.msg = "Backup complete.";
-    } catch (e) { if (changed) { try { app.saveTrips(); } catch (x) {} } // keep what was already backed up
-      P.sync.err = /network|fetch|offline/i.test(String(e && (e.code || e.message))) ? "Backup will continue when you have data." : "Backup didn't finish. It will try again."; console.warn(e); }
-    P.sync.busy = false; renderAcct(); renderUpsell();
+    return changed;
   }
-  async function fetchVoice(t) { // voice for a trip restored from backup
-    if (!P.premium || !P.user || !t.audio) return false;
+  // Without Premium: only bring back old backups (nothing new is uploaded).
+  let restoreAt = 0;
+  async function restoreFree() {
+    if (P.premium || !P.user || !P.cloud || P.sync.busy || (window.WBVault && WBVault.isOpen())) return;
+    if (Date.now() - restoreAt < 30 * MIN || navigator.onLine === false) return;
+    restoreAt = Date.now(); P.sync.busy = true;
+    const app = A();
+    try {
+      if (app.tripsReady) await app.tripsReady;
+      if (await bringBack(app)) { app.S.trips.sort((a, b) => (b.created || 0) - (a.created || 0)); app.saveTrips(); app.renderAll(); }
+      if (window.WBVault) WBVault.on("restore");
+    } catch (e) { restoreAt = 0; console.warn(e); }
+    P.sync.busy = false; renderUpsell();
+  }
+  async function fetchVoice(t) { // voice for a trip restored from backup (allowed after Premium ends too)
+    if (!P.user || !P.cloud || !t.audio) return false;
     try {
       const path = P.cloud.userVoicePath(t.audio.id); const parts = await P.cloud.listVoice(path);
       for (const p of parts) { const blob = await P.cloud.getVoice(path, p.name); await A().vPut({ k: t.audio.id + ":" + pad5(p.seg) + ":" + pad5(p.c), seg: p.seg, c: p.c, start: p.start, mime: p.mime, blob }); }
@@ -545,7 +567,7 @@
     save(EKEY, left.length ? left : null);
   }
   setInterval(() => { if (P.live) { flushLive(false); renderLiveStatus(); } if (P.cloud) retryEnds(); if (P.premium && navigator.onLine !== false && Date.now() - P.sync.last > 10 * MIN && Date.now() - (P.sync.tryAt || 0) > MIN) syncNow(false); }, 5000);
-  window.addEventListener("online", () => { if (P.live) flushLive(true); retryEnds(); syncSoon(); });
+  window.addEventListener("online", () => { if (P.live) flushLive(true); retryEnds(); syncSoon(); restoreAt = 0; setTimeout(restoreFree, 2000); });
 
   // ---------- SOS (Premium): live link + voice, automatically ----------
   async function onSOS() {
@@ -584,6 +606,9 @@
     const show = !P.premium && (A().S.trips || []).some((t) => !t.sample);
     if (!show) { if (u) u.remove(); return; }
     if (!u) { u = document.createElement("div"); u.id = "pm-upsell"; u.className = "upsell warnbox"; v.insertBefore(u, v.firstChild); }
+    const kept = (A().S.trips || []).filter((t) => !t.sample && t.cloudAt).length, fresh = (A().S.trips || []).filter((t) => !t.sample && !t.cloudAt).length;
+    if (P.user && kept) { u.innerHTML = `<span>☁️ <b>${kept} trip${kept === 1 ? " is" : "s are"} safe in your account</b> from your Premium, and you can bring ${kept === 1 ? "it" : "them"} back on any phone. ${fresh ? `${fresh} newer trip${fresh === 1 ? " is" : "s are"} saved on this phone only.` : "New trips are saved on this phone only."} ${ON ? "Renew Premium to back up new trips too." : ""}</span>${ON && fresh ? `<button class="btn sm primary" type="button">Renew Premium</button>` : ""}`;
+      const rb = u.querySelector("button"); if (rb) rb.onclick = () => A().openSettings("set-acct"); return; }
     u.innerHTML = `<span>⚠️ <b>Your trips are saved on this phone only.</b> If the phone is lost, stolen, damaged or reset, your trips and recordings are gone for good. ${ON ? "Premium keeps them safe online so you can get them back anytime, on any phone." : "Premium online backup is coming soon."}</span>${ON ? `<button class="btn sm primary" type="button">Keep my trips safe</button>` : ""}`;
     if (!ON) return;
     u.querySelector("button").onclick = () => A().openSettings("set-acct");
@@ -600,7 +625,7 @@
     recStopped: () => { if (P.live) endLive("trip ended"); renderLive(); },
     tripSaved: (t) => { renderUpsell(); if (P.premium) syncSoon(); },
     tripEdited: (t) => { renderUpsell(); if (P.premium) syncSoon(); },
-    tripDeleted: (t) => { if (P.premium && P.user && t.cloudAt) P.cloud.deleteTrip(t.id, t.audio && t.audio.id).catch(() => {}); setTimeout(renderUpsell, 0); },
+    tripDeleted: (t) => { if (P.user && P.cloud && t.cloudAt) P.cloud.deleteTrip(t.id, t.audio && t.audio.id).catch(() => {}); setTimeout(renderUpsell, 0); },
     sos: () => { onSOS(); },
     sosLine: () => (P.live ? (P.live.voice ? "Live location and voice: " : "Live location: ") + liveLink(P.live.id) : ""),
   };

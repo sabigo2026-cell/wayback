@@ -461,6 +461,7 @@
     },
     vaultRows: (t) => (V.open && t.private && t.audio && V.key ? plainRows(t.audio.id, V.key, t.audio.mime) : undefined),
     signedIn: () => { cleanup(); pull(); push(); },
+    restore: () => pull(),   // after Premium ends: still bring the locked Hidden trips back to a new phone
   };
   window.WBVault = { on: (n, d) => (hooks[n] ? hooks[n](d) : undefined), isOpen: () => V.open, lock, renderEntry, _m: () => M };
   const boot = () => {

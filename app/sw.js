@@ -1,6 +1,6 @@
 // WayBack offline helper. Saves the app on the phone so it opens with data off.
 // Change VERSION whenever index.html changes so phones pick up the update.
-const VERSION = "wakaback-app-c0b2bdbf72";
+const VERSION = "wakaback-app-538c41250d";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./premium.js", "./premium-config.js", "./cloud.js", "./vault.js", "./capacitor.js", "./places.js", "./qr.js", "./invite.js", "./poster.js", "./record.js", "./jspdf.js", "./intl.js"];
 
 self.addEventListener("install", e => {
