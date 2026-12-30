@@ -21,11 +21,24 @@
   const user = () => { const P = PR(); return P && P._state && P._state.user; };
   const enabled = () => { const P = PR(); return !!(P && P.enabled); };
   const canGoogle = () => { const P = PR(); return !!(P && P.placeStoreReady && P.placeStoreReady()); };
+  // Play Store / App Store copies of the app must take payment only through Google Play or Apple, and must not
+  // mention or point to other ways to pay. STORE is true there: on iPhone, when the Android app was installed
+  // from the Play Store, or when premium-config.js sets storeBilling: true. Copies installed from our own APK keep Paystack.
+  let STORE = false;
+  async function detectStore() {
+    const app = A(); if (!app || !app.NATIVE) return;
+    if (CFG.storeBilling === true || !app.IS_ANDROID) STORE = true;
+    else { try { const r = app.WN && app.WN.installSource ? await app.WN.installSource() : null; if (r && r.installer === "com.android.vending") STORE = true; } catch (e) {} }
+    if (STORE) { const ps = document.getElementById("paysafe");
+      if (ps) ps.textContent = "Premium, business links and event links are paid only inside the app, through " + (app.IS_ANDROID ? "Google Play" : "the App Store") + ". We never ask you to transfer money to a personal account, and we don't use agents."; }
+  }
+  setTimeout(detectStore, 0);
+  const storeName = () => (A() && A().IS_ANDROID === false ? "the App Store" : "Google Play");
   // Automatic Paystack (card, bank transfer, USSD). Until the server has a Paystack key, we fall back to emailed Paystack links.
   let PS = { ready: false, launchMonth: 1500, checked: 0 };
   async function paystackReady() {
     if (Date.now() - PS.checked < 5 * 60000) return PS.ready;
-    try { const c = cloud(); if (c && c.paystackReady) { const r = await c.paystackReady(); PS = { ready: !!(r && r.ready), launchMonth: (r && r.launchMonth) || 1500, checked: Date.now() }; } } catch (e) { PS.checked = Date.now() - 4 * 60000; }
+    try { const c = cloud(); if (c && c.paystackReady) { const r = await c.paystackReady(); PS = { ready: !!(r && r.ready), launchMonth: (r && r.launchMonth) || 1500, premium: (r && r.premium) || null, checked: Date.now() }; } } catch (e) { PS.checked = Date.now() - 4 * 60000; }
     return PS.ready;
   }
   const ngn = (n) => "₦" + Number(n).toLocaleString("en-NG");
@@ -116,12 +129,19 @@
         : `<div class="plans"><button class="plan" data-plan="month"><b>${esc(PRICES.month)}</b><span>${PS.ready && !e.everPaid && F.pay === "paystack" ? "per month · first month " + esc(ngn(PS.launchMonth)) : "per month"}</span></button><button class="plan" data-plan="year"><b>${esc(PRICES.year)}</b><span>per year · 2 months free</span></button></div>`;
       $("pl-planw").querySelectorAll("[data-plan]").forEach((x) => { x.setAttribute("aria-pressed", String(x.dataset.plan === F.plan)); x.onclick = () => { F.plan = x.dataset.plan; paint(); }; });
       const g = canGoogle();
+      if (STORE) {
+        F.pay = "google";
+        $("pl-payw").innerHTML = `<div class="f" style="font-size:.88rem;font-weight:600">How you'll pay</div>
+          <p class="note">You pay in the app through ${storeName()}. The link goes live as soon as the payment is confirmed.</p>
+          <p class="note">🔒 WakaBack never asks for payment by phone call, bank transfer or through agents.</p>`;
+      } else {
       if (!g) F.pay = "paystack";
       $("pl-payw").innerHTML = `<div class="f" style="font-size:.88rem;font-weight:600">How you'll pay</div>
         <div class="seg">${g ? `<button class="btn sm" data-pay="google">Google Play</button>` : ""}<button class="btn sm" data-pay="paystack">${PS.ready ? "Card, transfer or USSD" : "Paystack link"}</button></div>
         <p class="note">${F.pay === "google" ? "You pay now in the app. The link goes live straight away." : PS.ready ? "You pay now on Paystack's secure page (card, bank transfer or USSD). The link goes live straight away." : "We email you a Paystack payment link (card, bank transfer or USSD) within a few hours. The link goes live once the payment is confirmed."}
         🔒 WakaBack only takes payment in the app or through a Paystack link sent from wakabackapp@gmail.com. <a href="${SITE}terms.html" target="_blank" rel="noopener">Prices, terms and refunds</a></p>`;
       $("pl-payw").querySelectorAll("[data-pay]").forEach((x) => { x.setAttribute("aria-pressed", String(x.dataset.pay === F.pay)); x.onclick = () => { F.pay = x.dataset.pay; paint(); }; });
+      }
       const ph = $("pl-photos"); ph.innerHTML = "";
       const list = document.createElement("div"); list.className = "photos";
       F.photos.forEach((src, i) => { const w = document.createElement("div"); w.className = "ph"; const im = document.createElement("img"); im.src = src; im.alt = "Photo " + (i + 1); w.appendChild(im);
@@ -199,7 +219,7 @@
         if (existing) { await c.placeUpdate(e.id, data); close(); openMine("Saved."); return; }
         const id = c.newPlaceId();
         await c.placeCreate(id, Object.assign({ owner: user().uid, status: "pending", kind: F.kind, createdAt: Date.now() }, data));
-        if (F.pay === "google") return payGoogle(id, F.kind, F.plan);
+        if (F.pay === "google") { if (STORE && !canGoogle()) return done(id, data.name); return payGoogle(id, F.kind, F.plan); }
         if (await paystackReady()) return payPaystack(id, F.kind === "event" ? "event" : F.plan);
         done(id, data.name);
       } catch (x) { go.disabled = false; go.textContent = existing ? "Save changes" : "Send request";
@@ -208,6 +228,9 @@
     b.appendChild(row(go, btn("Cancel", "", close)));
   }
   function done(id, name) {
+    if (STORE) { const s = show(`<h2>✓ Saved</h2><p class="note" style="color:var(--fg)"><b>${esc(name)}</b> is waiting for payment.</p>
+      <p class="note">Open My links and tap Pay now to pay through ${storeName()}. Your link goes live as soon as the payment is confirmed.</p>`);
+      s.appendChild(row(btn("See my links", "primary", () => openMine()), btn("Close", "", close))); return; }
     const b = show(`<h2>✓ Request sent</h2>
       <p class="note" style="color:var(--fg)"><b>${esc(name)}</b> is waiting for payment.</p>
       <p class="note">We'll email you a Paystack payment link within a few hours (card, bank transfer or USSD). Your link goes live as soon as the payment is confirmed, and we'll email you when it does.</p>
@@ -238,6 +261,20 @@
       <p class="note">Your link goes live by itself as soon as Paystack confirms the payment.</p><p class="note" id="pl-paymsg"></p>`);
     w.appendChild(row(btn("I've paid, check now", "primary", () => checkPaid(true)), btn("Open Paystack again", "", () => app.WN.openUrl({ url: r.url }).catch(() => {})), btn("Later", "", close)));
   }
+  // Premium on the website (never offered inside the phone app, which uses Google Play).
+  async function payPremium(plan) {
+    const b = show(`<h2>Opening Paystack…</h2><p class="note">One moment.</p>`);
+    let r;
+    try { r = await cloud().premiumStart(plan); }
+    catch (x) {
+      const m = (x && x.message) || "";
+      show(`<h2>Couldn't open Paystack</h2><p class="note">${esc(/not-ready/.test(m) ? "Paying on the website opens soon." : /internet|network|unavailable|fetch/i.test(m) ? "Connect to the internet and try again." : m || "Try again in a minute.")}</p>`)
+        .appendChild(row(btn("Try again", "primary", () => payPremium(plan)), btn("Close", "", close)));
+      return;
+    }
+    setPending({ ref: r.reference, id: "premium", at: Date.now() });
+    location.href = r.url;
+  }
   let checking = false;
   async function checkPaid(byHand) {
     const pend = getPending(); if (!pend || checking) return;
@@ -246,7 +283,12 @@
     if (byHand) msg("Checking…");
     try {
       const r = await c.paystackCheck(pend.ref);
-      if (r && r.status === "live") { setPending(null); openMine("✓ Payment received. Your link is live."); }
+      if (r && r.status === "live" && (r.kind === "premium" || pend.id === "premium")) {
+        setPending(null);
+        const PRm = window.WBPremium; if (PRm && PRm.refreshPaid) await PRm.refreshPaid();
+        show(`<h2>✓ Premium is active</h2><p class="note" style="color:var(--fg)">Thank you. Your payment was received and Premium is on for your account. We've emailed you the details.</p><p class="note">In the WakaBack phone app, sign in with the same email to use Premium there too.</p>`).appendChild(row(btn("OK", "primary", close)));
+      }
+      else if (r && r.status === "live") { setPending(null); openMine("✓ Payment received. Your link is live."); }
       else if (r && r.status === "failed") { setPending(null); if (byHand || $("pl-paymsg")) msg("The payment didn't go through. You can try again from My links."); }
       else if (byHand) msg("Not confirmed yet. If you've paid, wait a minute and check again.");
       else if (Date.now() - pend.at > 2 * 86400000) setPending(null);
@@ -260,7 +302,9 @@
     try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
     const pend = getPending();
     if (!pend || pend.ref !== ref) setPending({ ref, id: "", at: Date.now() });
-    const b = show(`<h2>✓ Thank you</h2><p class="note" style="color:var(--fg)">Paystack is confirming your payment. Your link goes live by itself in a moment, and we'll email you.</p>
+    const prem = /^wb_pm_/.test(ref);
+    if (prem && (!pend || pend.ref !== ref)) setPending({ ref, id: "premium", at: Date.now() });
+    const b = show(`<h2>✓ Thank you</h2><p class="note" style="color:var(--fg)">Paystack is confirming your payment. ${prem ? "Premium switches on by itself in a moment" : "Your link goes live by itself in a moment"}, and we'll email you.</p>
       <p class="note">${A().NATIVE ? "" : "If you paid from the WakaBack app, you can go back to the app now."}</p><p class="note" id="pl-paymsg"></p>`);
     b.appendChild(row(user() ? btn("Check now", "primary", () => checkPaid(true)) : null, btn("OK", user() ? "" : "primary", close)));
     if (user()) setTimeout(() => checkPaid(false), 1500);
@@ -272,7 +316,9 @@
       const ok = await PR().buyPlace(kind, plan);
       if (ok === "cancelled") { show(`<h2>Payment not finished</h2><p class="note">Your request is saved. You can pay later in My business links.</p>`).appendChild(row(btn("See my links", "primary", () => openMine()))); return; }
       openMine(ok ? "Payment received. Your link is live." : "Payment received. It can take a few minutes to go live.");
-    } catch (x) { show(`<h2>Payment didn't go through</h2><p class="note">Your request is saved. You can try again, or pay with a Paystack link instead.</p>`)
+    } catch (x) {
+      if (STORE) { show(`<h2>Payment didn't go through</h2><p class="note">Your request is saved. You can try again from My links.</p>`).appendChild(row(btn("See my links", "primary", () => openMine()), btn("Close", "", close))); return; }
+      show(`<h2>Payment didn't go through</h2><p class="note">Your request is saved. You can try again, or pay with a Paystack link instead.</p>`)
       .appendChild(row(btn("Use a Paystack link", "primary", async () => { try { await cloud().placeUpdate(id, { pay: "paystack" }); } catch (e) {} done(id, ""); }), btn("Close", "", close))); }
   }
 
@@ -309,7 +355,7 @@
         live ? btn("QR code", "sm", () => openQR(p)) : null,
         btn("Preview", "sm", () => openPlace(p.id, true)),
         btn("Edit", "sm", () => openCreate(null, p)),
-        cls === "wait" ? btn(PS.ready ? "Pay now" : "How to pay", "sm primary", () => renew(p)) : (p.kind === "business" && cls !== "wait") ? btn("Renew", "sm", () => renew(p)) : null,
+        cls === "wait" ? btn(STORE || PS.ready ? "Pay now" : "How to pay", "sm primary", () => renew(p)) : (p.kind === "business" && cls !== "wait") ? btn("Renew", "sm", () => renew(p)) : null,
         btn("Delete", "sm danger", async (ev) => { if (ev.target.dataset.sure !== "1") { ev.target.dataset.sure = "1"; ev.target.textContent = "Tap again to delete"; return; }
           try { await cloud().placeDelete(p.id); openMine("Deleted."); } catch (e) { ev.target.textContent = "Couldn't delete"; } })));
       box.appendChild(c);
@@ -318,6 +364,16 @@
   }
   function renew(p) {
     const g = canGoogle();
+    if (STORE) {
+      const ev = p.kind === "event";
+      const s = show(`<h2>${p.status === "pending" ? "Pay for" : "Renew"} ${esc(p.name)}</h2>
+        <p class="note">${ev ? esc(PRICES.event) + " for this event." : esc(PRICES.month) + " per month, or " + esc(PRICES.year) + " per year."} You pay through ${storeName()}.</p>
+        ${g ? "" : `<p class="note">${storeName()} payments aren't ready on this phone yet. Check your internet and try again in a minute.</p>`}`);
+      s.appendChild(row(
+        g ? btn("Pay with " + storeName(), "primary", async () => { try { await cloud().placeUpdate(p.id, { pay: "google" }); } catch (e) {} payGoogle(p.id, p.kind, ev ? "event" : p.plan); }) : btn("Try again", "primary", () => renew(p)),
+        btn("Back", "", () => openMine())));
+      return;
+    }
     if (PS.ready) {
       const first = !p.everPaid, ev = p.kind === "event";
       const b2 = show(`<h2>${p.status === "pending" ? "Pay for" : "Renew"} ${esc(p.name)}</h2>
@@ -545,7 +601,7 @@
   }
   function alertBox(m) { show(`<h2>🏢 Business &amp; event links</h2><p class="note">${esc(m)}</p>`).appendChild(row(btn("OK", "primary", close))); }
 
-  window.WBPlaces = { openCreate, openMine, openPlace, openFind, linkOf };
+  window.WBPlaces = { openCreate, openMine, openPlace, openFind, linkOf, payPremium, isStore: () => STORE, paystackReady: async () => { await paystackReady(); return PS; } };
   // Opened from a business link
   const h = decodeURIComponent(location.hash || "");
   if (/^#p=/.test(h)) { const id = h.slice(3); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} setTimeout(() => openPlace(id), 0); }

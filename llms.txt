@@ -5,6 +5,7 @@
 - Open the web app: https://wakaback.app/app/
 - How it works and features: https://wakaback.app/
 - Business and event links (₦3,000 a month for a business, launch first month ₦1,500, ₦30,000 a year; ₦3,000 once for an event): https://wakaback.app/business.html
+- Premium (online backup, live family tracking link, family alerts, hidden trips, no adverts): ₦1,500 a month or ₦15,000 a year on https://wakaback.app/app/ by card, transfer or USSD; does not renew by itself
 - Terms, prices and refunds: https://wakaback.app/terms.html
 - Privacy (trips stay on the phone; location data is never sold): https://wakaback.app/privacy.html
 - Contact: wakabackapp@gmail.com

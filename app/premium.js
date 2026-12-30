@@ -98,6 +98,27 @@
       <li><b>Hide trips</b>: hide trips, their notes and voice behind a private password only you know.</li>
       <li><b>No adverts.</b></li></ul>`;
   }
+  // Premium on the website with Paystack (the phone app uses Google Play / App Store instead).
+  const WEBPAY = { loaded: 0, loading: false, ready: false, prices: null, until: 0 };
+  async function loadWebPay(force) {
+    if (A().NATIVE || !P.cloud || !P.user || WEBPAY.loading) return;
+    if (!force && Date.now() - WEBPAY.loaded < 5 * 60000) return;
+    WEBPAY.loading = true;
+    try {
+      const W = window.WBPlaces; const ps = W && W.paystackReady ? await W.paystackReady() : null;
+      WEBPAY.ready = !!(ps && ps.ready); WEBPAY.prices = (ps && ps.premium) || { pmonth: 1500, pyear: 15000 };
+      try { const m = P.cloud.myPremiumPay ? await P.cloud.myPremiumPay() : null; WEBPAY.until = (m && m.until) || 0; } catch (e) {}
+    } catch (e) {}
+    WEBPAY.loaded = Date.now(); WEBPAY.loading = false; renderAcct();
+  }
+  const naira = (n) => "₦" + Number(n).toLocaleString("en-NG");
+  function webPlansHTML(renew) {
+    const pr = WEBPAY.prices || { pmonth: 1500, pyear: 15000 };
+    return `<div class="plans"><button class="plan" data-webplan="pmonth" type="button"><b>${naira(pr.pmonth)}</b><span>1 month</span></button>
+      <button class="plan" data-webplan="pyear" type="button"><b>${naira(pr.pyear)}</b><span>1 year, 2 months free</span></button></div>
+      <p class="note">Pay by card, bank transfer or USSD on Paystack's secure page. ${renew ? "The new time is added to the days you have left. " : ""}It does not renew by itself; we email you 3 days before it ends.</p>
+      <p class="note">🔒 WakaBack never asks for your password or OTP, and never takes payment by phone call or into a personal account.</p>`;
+  }
   function renderAcct() {
     const box = $("acctsec"); if (!box) return;
     let h = `<div class="pm">`;
@@ -130,6 +151,9 @@
           <label class="sw"><input type="checkbox" id="pm-sosvoice" ${P.settings.sosVoice ? "checked" : ""}> SOS records voice automatically</label>
           <p class="note">Recording voice with SOS shows the red recording sign. It helps family and police know what happened.</p>
           ${A().NATIVE ? `<p class="note"><a href="${A().IS_ANDROID ? "https://play.google.com/store/account/subscriptions" : "https://apps.apple.com/account/subscriptions"}" target="_blank" rel="noopener">Manage or cancel your subscription</a></p>` : ""}`;
+        if (!A().NATIVE) { loadWebPay(false);
+          if (WEBPAY.until > Date.now()) h += `<p class="note">Premium paid until <b>${new Date(WEBPAY.until).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })}</b>.</p>
+            ${WEBPAY.ready ? `<details><summary>Renew Premium</summary>${webPlansHTML(true)}</details>` : ""}`; }
       } else {
         h += perksHTML();
         if (A().NATIVE && P.offerings && P.offerings.length) {
@@ -141,7 +165,10 @@
         } else if (A().NATIVE) {
           h += `<p class="note">Premium plans open soon. Your account is ready, and Premium will appear here as soon as payments start.</p>`;
         } else {
-          h += `<p class="note">Get Premium in the WakaBack app from Google Play or the App Store. Once you're Premium, it works here too when you sign in.</p>`;
+          loadWebPay(false);
+          if (WEBPAY.ready) h += webPlansHTML(false) + `<p class="note">Premium works on your account everywhere: sign in with ${esc(P.user.email)} in the WakaBack phone app too.</p>`;
+          else if (!WEBPAY.loaded) h += `<p class="note">Loading Premium plans…</p>`;
+          else h += `<p class="note">Get Premium in the WakaBack app from Google Play or the App Store. Once you're Premium, it works here too when you sign in.</p>`;
         }
         h += `<div class="row"><button class="btn sm" id="pm-check" type="button">I've paid, check again</button></div>`;
       }
@@ -190,6 +217,7 @@
     on("pm-checkverify", () => busy(async () => { P.user = await P.cloud.reloadUser(); P.msg = P.user && P.user.verified ? "Email confirmed." : "Not confirmed yet. Open the link in the email first."; }));
     on("pm-check", () => busy(async () => { const v = await P.cloud.premium(true); setPremium(v); P.msg = v ? "Premium is active. Thank you!" : "Premium isn't active on this account yet. It can take a minute after paying."; }));
     on("pm-sync", () => syncNow(true));
+    $("acctsec").querySelectorAll("[data-webplan]").forEach((bt) => { bt.onclick = () => { const W = window.WBPlaces; if (W && W.payPremium) W.payPremium(bt.dataset.webplan); }; });
     on("pm-restore", () => busy(restorePurchases));
     on("pm-del", () => { const pw = $("pm-delpw").value; if (!pw) { setMsg("", "Enter your password to delete your account."); return; }
       busy(async () => { await endLive("account deleted"); await P.cloud.deleteAccount(pw); setPremium(false); P.msg = "Your account and online data were deleted."; }); });
@@ -198,7 +226,7 @@
     const em = $("pm-emails"); if (em) em.onchange = () => { const list = em.value.split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 3);
       P.settings.emails = list; save(SKEY, P.settings); em.value = list.join(", "); P.msg = list.length ? "Saved " + list.length + " family email" + (list.length === 1 ? "" : "s") + "." : "No valid emails saved."; renderAcct(); };
     const so = $("pm-sosvoice"); if (so) so.onchange = () => { P.settings.sosVoice = so.checked; save(SKEY, P.settings); };
-    document.querySelectorAll("#acctsec .plan").forEach((b) => (b.onclick = () => busy(() => buy(+b.dataset.pkg))));
+    document.querySelectorAll("#acctsec .plan[data-pkg]").forEach((b) => (b.onclick = () => busy(() => buy(+b.dataset.pkg))));
   }
 
   // ---------- Premium status and purchases (RevenueCat, phone app only) ----------
@@ -583,6 +611,7 @@
     return hooks[n] ? hooks[n](d) : r;
   }, fetchVoice, sync: () => syncNow(false), enabled: ON, perksHTML, shareGet, buyPlace,
     recheck: async () => { if (!P.cloud || !P.user) return false; const v = await P.cloud.premium(true); setPremium(v); return v; },
+    refreshPaid: async () => { if (!P.cloud || !P.user) return false; let v = false; for (let k = 0; k < 5; k++) { v = await P.cloud.premium(true); if (v) break; await new Promise((r) => setTimeout(r, 2000)); } setPremium(v); await loadWebPay(true); renderAcct(); return v; },
     placeStoreReady: () => { const st = P.placeStore; if (!st && P.rcReady) placeStoreLoad(); return !!(st && (st.month || st.year || st.event)); },
     // App lock "Forgot PIN?": proves the account password (needs internet)
     checkPassword: async (pw) => { if (!P.cloud || !P.user || !P.user.email) throw new Error("not signed in"); await P.cloud.signIn(P.user.email, pw); return true; },
