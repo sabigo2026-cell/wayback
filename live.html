@@ -73,7 +73,7 @@ h2{font-size:1.05rem;margin:0}
     <form class="row" id="nf"><input type="email" id="nf-email" placeholder="Your email address" aria-label="Your email address" autocomplete="email"><button class="btn" type="submit" id="nf-go">Notify me</button></form>
     <p class="note" id="nf-msg" role="status"></p>
   </div>
-  <p class="note">WakaBack is not an emergency service. If you think someone is in danger, call the police or 112.</p>
+  <p class="note">WakaBack is not an emergency service. If you think someone is in danger, call the emergency services.</p>
 </div>
 <script src="app/premium-config.js"></script>
 <script src="app/cloud.js"></script>
@@ -104,7 +104,7 @@ function render(){
   $("s-eta").textContent=doc.expectedArrival?fmtClock(doc.expectedArrival):"Not set";
   let pill="Live",cls="live",msg="",sub="",warn=false;
   if(doc.status==="ended"){pill="Arrived";cls="ended";msg="They ended the trip at "+fmtClock(doc.endedAt||doc.lastAt)+".";sub="The map shows where they went and where they ended.";}
-  else if(doc.status==="sos"){pill="SOS";cls="warn";warn=true;msg=who+" pressed SOS.";sub="Call them now. If you can't reach them, call the police or 112. The map shows where they are.";}
+  else if(doc.status==="sos"){pill="SOS";cls="warn";warn=true;msg=who+" pressed SOS.";sub="Call them now. If you can't reach them, call the emergency services. The map shows where they are.";}
   else if(doc.expectedArrival&&now>doc.expectedArrival+30*MIN){pill="Late";cls="warn";warn=true;msg="Not arrived yet. They expected to arrive by "+fmtClock(doc.expectedArrival)+".";sub="Try calling them. The map shows their last known location.";}
   else if(doc.lastAt&&now-doc.lastAt>10*MIN){pill="No update";cls="warn";warn=true;msg="No update for "+Math.round((now-doc.lastAt)/MIN)+" minutes.";sub="Their phone may be off, out of battery or without data. Last known location is on the map.";}
   else{msg="Updated "+ago(doc.lastAt||doc.startedAt)+".";sub="This page refreshes by itself.";}

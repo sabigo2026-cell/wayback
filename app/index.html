@@ -132,7 +132,11 @@ a.adlink:active .ad{transform:scale(.99)}
 .ad p{margin:0;font-size:.86rem;color:var(--muted);overflow-wrap:anywhere}
 .ad a,.help a{color:var(--accent);font-weight:600}a.btn{text-decoration:none;display:inline-block;color:var(--fg)}a.btn.primary{color:var(--accent-ink)}
 .help h2{font-family:var(--f-display);font-size:1.15rem;margin:0}
-.help section{display:flex;flex-direction:column;gap:6px}
+.help section{display:flex;flex-shrink:0;flex-direction:column;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:0;overflow:hidden}
+.help section>.hhead{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:14px;cursor:pointer;min-height:52px}
+.help section>.hhead h2{flex:1}.help section>.hhead::after{content:"";width:9px;height:9px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform .15s}
+.help section.open>.hhead::after{transform:rotate(-135deg);margin-top:4px}.help section>.hbody{display:none;flex-direction:column;gap:6px;padding:0 14px 14px}.help section.open>.hbody{display:flex}
+.help section .hico{font-size:1.15rem}
 .help .mail{font-family:var(--f-mono);font-size:.9rem;user-select:text;overflow-wrap:anywhere}
 .sheet{position:fixed;inset:0;z-index:50;background:color-mix(in srgb,var(--fg) 45%,transparent);display:flex;align-items:flex-end;justify-content:center;padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
 @media (min-width:700px){.sheet{align-items:center}}
@@ -237,6 +241,7 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
         <button class="btn" id="recdemo">Try a demo walk</button>
         <button class="btn danger" id="recstop" hidden>Stop and save</button>
         <button class="btn" id="recshare" hidden>Share where I am</button>
+        <button class="btn" id="recmark" hidden>📍 Mark a point</button>
       </div>
       <div id="livebox"></div>
       <div class="banner" id="recbatt" hidden><span>Battery low. Send your location to family before your phone switches off.</span><div class="row"><button class="btn sm" id="recbattsend" type="button">Send my location now</button></div></div>
@@ -251,9 +256,10 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
         <button type="button" data-go="links"><span>🔗</span>My shared links</button>
         <button type="button" data-go="live"><span>📡</span>Share live</button>
         <button type="button" data-go="guide"><span>❓</span>How to use</button>
-        <button type="button" data-go="find" class="wide"><span>🔎</span>Find places <small>Shops, hotels, events near you</small></button>
-        <button type="button" data-go="invite" class="wide"><span>📣</span>Tell a friend <small>Free Premium days for you both</small></button>
-        <button type="button" data-go="places" class="wide"><span>🏢</span>Business &amp; event links <small>Let customers and guests find you</small></button>
+        <button type="button" data-go="find"><span>🔎</span>Find places</button>
+        <button type="button" data-go="invite"><span>📣</span>Tell a friend</button>
+        <button type="button" data-go="places"><span>🏢</span>Business &amp; event links</button>
+        <button type="button" data-go="record"><span>📄</span>Property record</button>
       </div></div>
     </div>
 
@@ -435,16 +441,16 @@ window.WB_ERRORS=[];window.onerror=function(msg,src,line,col){try{if(/ResizeObse
     <span class="note" id="sh-len"></span>
     <div id="sh-cancelopt" hidden></div>
     <label class="shstart" id="sh-startopt" hidden><span>📍 Where does the route start? <small>(helps a visitor find it)</small></span>
-      <input type="text" id="sh-start" maxlength="80" autocomplete="off" placeholder="e.g. Nyanya Junction, by the Total filling station"></label>
+      <input type="text" id="sh-start" maxlength="80" autocomplete="off" placeholder="e.g. Main Road junction, by the filling station"></label>
     <label class="shnote" id="sh-noteopt" hidden><input type="checkbox" id="sh-note"><span id="sh-notelbl">Include my note</span></label>
     <div class="row">
       <a class="btn primary" id="sh-sms" href="#">Send by SMS</a>
       <a class="btn" id="sh-wa" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
       <button class="btn" id="sh-copy" type="button">Copy message</button>
-      <a class="btn" id="sh-call" href="tel:112" hidden>Call 112</a>
+      <a class="btn" id="sh-call" href="tel:112" hidden>Emergency call</a>
     </div>
     <p class="note" id="sh-to"></p>
-    <p class="tip">SMS works without data, using network signal and airtime. WhatsApp needs data. In danger, call 112 first.</p>
+    <p class="tip">SMS works without data, using network signal and airtime. WhatsApp needs data. In danger, call <span class="emnum">your emergency number</span> first.</p>
     <div class="row"><button class="btn" id="sh-close" type="button">Close</button></div>
   </div>
 </div>
@@ -482,6 +488,8 @@ const R=6371000, toRad=d=>d*Math.PI/180, toDeg=r=>r*180/Math.PI;
 function dist(a,b){const dLat=toRad(b.lat-a.lat),dLon=toRad(b.lon-a.lon);const s=Math.sin(dLat/2)**2+Math.cos(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(s)));}
 function bearing(a,b){const y=Math.sin(toRad(b.lon-a.lon))*Math.cos(toRad(b.lat));const x=Math.cos(toRad(a.lat))*Math.sin(toRad(b.lat))-Math.sin(toRad(a.lat))*Math.cos(toRad(b.lat))*Math.cos(toRad(b.lon-a.lon));return (toDeg(Math.atan2(y,x))+360)%360;}
 function pathLen(pts){let s=0;for(let i=1;i<pts.length;i++)s+=dist(pts[i-1],pts[i]);return s;}
+// Running total while recording, so a 12-hour trip doesn't re-add 150,000 points on every GPS update.
+function recLen(B){const pts=B.points;if(B._lenN==null||B._lenN>pts.length||B._lenSrc!==pts){B._lenSrc=pts;B._lenN=1;B._len=0;}for(let i=Math.max(1,B._lenN);i<pts.length;i++)B._len+=dist(pts[i-1],pts[i]);B._lenN=pts.length;return B._len;}
 function fmtDist(m){if(!isFinite(m))return "—";return m<1000?Math.round(m)+" m":(m/1000).toFixed(2)+" km";}
 function fmtDur(ms){ms=Math.max(0,ms|0);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0");}
 function fmtMin(ms){const m=Math.round(ms/60000);return m<1?"under a minute":m===1?"1 min":m+" min";}
@@ -575,7 +583,7 @@ function feed(B,p){
   else if(!B.open&&p.t-B.anchor.t>=60000){B.open={lat:B.anchor.lat,lon:B.anchor.lon,from:B.anchor.t,to:p.t};}
   else if(B.open){B.open.to=p.t;}
 }
-function finish(B){const lp=B.points[B.points.length-1];if(B.last&&lp!==B.last)B.points.push(B.last);if(B.open){B.stops.push(B.open);B.open=null;}return {points:B.points,stops:B.stops};}
+function finish(B){const lp=B.points[B.points.length-1];if(B.last&&lp!==B.last)B.points.push(B.last);if(B.open){B.stops.push(B.open);B.open=null;}return Object.assign({points:B.points,stops:B.stops},B.marks&&B.marks.length?{marks:B.marks}:{});}
 function liveStops(B){return B.stops.length+(B.open?1:0);}
 
 // ---------- simulated walking (demo mode) ----------
@@ -612,7 +620,7 @@ const sel=()=>S.trips.find(t=>t.id===S.selId)||null;
 const SPEED={walk:1.35,okada:6.1,car:7.5}; // m/s ≈ 5, 22 and 27 km/h
 function fmtMins(sec){const m=Math.max(1,Math.round(sec/60));if(m<60)return m+" min";const h=Math.floor(m/60),r=m%60;return h+" h"+(r?" "+r+" min":"");}
 function travelTimes(d){return {walk:fmtMins(d/SPEED.walk),okada:fmtMins(d/SPEED.okada),car:fmtMins(d/SPEED.car)};}
-// How a trip was recorded, from its average speed: on foot or in a vehicle (okada, keke, car or bus).
+// How a trip was recorded, from its average speed: on foot or in a vehicle (motorbike, car or bus).
 function tripMode(t){const st=tripStats(t);if(st.d<50||st.dur<30000)return null;const v=st.d/(st.dur/1000);return v<2.4?"walk":"vehicle";}
 function timesLine(t){const st=tripStats(t);if(st.d<50)return "";const x=travelTimes(st.d);return "🚶 "+x.walk+" · 🛵 "+x.okada+" · 🚗 "+x.car;}
 function tripStats(t){const d=pathLen(t.points);const dur=t.points.length?t.points[t.points.length-1].t-t.points[0].t:0;return {d,dur,stops:t.stops.length};}
@@ -691,10 +699,10 @@ function recStop(){
 }
 function renderRec(){
   const on=!!S.rec;$("recvoicewrap").hidden=on;{const v=on&&S.rec.voice;$("recvoiceon").hidden=!(v&&v.ok);if(v&&v.ok)$("recvoicesize").textContent=fmtBytes(v.bytes)+" · keep WakaBack open";}
-  $("recstart").hidden=on;$("recdemo").hidden=on;$("recstop").hidden=!on;$("recshare").hidden=!(on&&S.rec.B.points.length>=2);$("recdot").className="dot"+(on?" live":"");
+  $("recstart").hidden=on;$("recdemo").hidden=on;$("recstop").hidden=!on;$("recshare").hidden=!(on&&S.rec.B.points.length>=2);$("recmark").hidden=!(on&&window.WBRecord);if(on&&$("recmark"))$("recmark").textContent="📍 Mark a point"+(S.rec.B.marks&&S.rec.B.marks.length?" ("+S.rec.B.marks.length+")":"");$("recdot").className="dot"+(on?" live":"");
   if(!on){$("recstatus").textContent="Ready to record";return;}
   const B=S.rec.B,pts=B.points;$("recstatus").textContent=S.rec.demo?"Recording · demo walk":"Recording · GPS";
-  const el=pts.length?(S.rec.cur.t-pts[0].t):0;$("r-time").textContent=fmtDur(el);$("r-dist").textContent=fmtDist(pathLen(pts));
+  const el=pts.length?(S.rec.cur.t-pts[0].t):0;$("r-time").textContent=fmtDur(el);$("r-dist").textContent=fmtDist(recLen(B));
   $("r-stops").textContent=liveStops(B);$("r-fix").textContent=S.rec.acc?"±"+Math.round(S.rec.acc)+" m":"±— m";
   if(!S.rec.demo&&!pts.length){$("recnote").className="note";$("recnote").textContent="Waiting for GPS…";}
 }
@@ -830,7 +838,7 @@ function renderReplay(){
 function backPrepare(){const t=sel();if(!t)return null;if(pathLen(t.points)<5)S.dir="there";const rev=S.dir==="there"?t.points.slice():t.points.slice().reverse();const path=simplify(rev,6);
   const P=projector(path[0]),xy=path.map(P.f),cum=[0];for(let i=1;i<xy.length;i++)cum.push(cum[i-1]+Math.hypot(xy[i].x-xy[i-1].x,xy[i].y-xy[i-1].y));
   return {id:t.id,dir:S.dir,path,P,xy,cum,total:cum[cum.length-1],idx:0};}
-// Far away (say a visitor in Lagos with a route in Abuja): WakaBack can't guide across a city or
+// Far away (say a visitor in another city): WakaBack can't guide across a city or
 // state, so it points to Google Maps to reach the route first, then takes over near it.
 const FAR_M=1000;
 function mapsDir(p){return "https://www.google.com/maps/dir/?api=1&destination="+p.lat.toFixed(5)+","+p.lon.toFixed(5);}
@@ -970,7 +978,7 @@ function b64text(t){const bytes=new TextEncoder().encode(t);let bits=0,acc=0,o="
 function textb64(s){const out=[];let bits=0,acc=0;for(const ch of s){const d=B64.indexOf(ch);if(d<0)throw new Error("bad");acc=(acc<<6)|d;bits+=6;if(bits>=8){bits-=8;out.push((acc>>bits)&255);acc&=(1<<bits)-1;}}return new TextDecoder().decode(new Uint8Array(out));}
 const NOTE_MAX=1000;
 function noteOf(t){return t&&typeof t.note==="string"?t.note.trim().slice(0,NOTE_MAX):"";}
-// Where the route starts, in words people can find ("Nyanya Junction, by the Total filling station").
+// Where the route starts, in words people can find ("Main Road junction, by the filling station").
 const START_MAX=80;
 function startOf(t){return t&&typeof t.startName==="string"?t.startName.trim().slice(0,START_MAX):"";}
 // ---------- photos (Premium: up to 2 per trip, e.g. the gate or a landmark) ----------
@@ -1039,7 +1047,7 @@ function shareMessage(t,live,inc,cid){
     (far?"\nDirections to the start: https://www.google.com/maps/dir/?api=1&destination="+a.lat.toFixed(5)+","+a.lon.toFixed(5):"")+
     "\n"+(live?"I'm here now":"It ends here")+": https://maps.google.com/?q="+at+" ("+at+")"+
     "\nRoute: "+fmtDist(st.d)+", "+fmtDur(st.dur)+(tripMode(t)?(tripMode(t)==="walk"?" on foot":" by vehicle"):"")+", "+fmtClock(end.t)+
-    (st.d>=50?"\nAbout: walk "+travelTimes(st.d).walk+" · okada/keke "+travelTimes(st.d).okada+" · car "+travelTimes(st.d).car:"")+(inc?noteLine(t):"")+
+    (st.d>=50?"\nAbout: walk "+travelTimes(st.d).walk+" · motorbike "+travelTimes(st.d).okada+" · car "+travelTimes(st.d).car:"")+(inc?noteLine(t):"")+
     (cid?"\nFollow it in WakaBack: "+SITE+"#c="+cid+"\n(Needs data to open.)":
     "\nFollow it in WakaBack: "+SITE+"#t="+code+
     "\nNo data? Copy this whole message into WakaBack > Trips > Open a shared trip.")+
@@ -1080,7 +1088,7 @@ function renderTrips(){
   S.trips.forEach(t=>{const st=tripStats(t);const c=document.createElement("div");c.className="trip"+(t.id===S.selId?" sel":"");
     if(S.editId===t.id){const D=S.editDraft&&S.editDraft.id===t.id?S.editDraft:(S.editDraft={id:t.id,name:t.name,note:t.note||"",start:t.startName||"",photos:photosOf(t)});
       const inp=document.createElement("input");inp.id="rename-"+t.id;inp.value=D.name;inp.maxLength=40;inp.oninput=()=>{D.name=inp.value;};inp.setAttribute("aria-label","Trip name");c.appendChild(inp);
-      const sp=document.createElement("input");sp.id="start-"+t.id;sp.value=D.start||"";sp.maxLength=START_MAX;sp.placeholder="📍 Where it starts (e.g. Nyanya Junction, by the Total filling station)";sp.oninput=()=>{D.start=sp.value;};sp.setAttribute("aria-label","Where the route starts");c.appendChild(sp);
+      const sp=document.createElement("input");sp.id="start-"+t.id;sp.value=D.start||"";sp.maxLength=START_MAX;sp.placeholder="📍 Where it starts (e.g. Main Road junction, by the filling station)";sp.oninput=()=>{D.start=sp.value;};sp.setAttribute("aria-label","Where the route starts");c.appendChild(sp);
       const ta=document.createElement("textarea");ta.id="note-"+t.id;ta.className="tnote-in";ta.maxLength=NOTE_MAX;ta.value=D.note;
       ta.placeholder=t.private?"Note (optional). Locked with your private password, like this trip.":"Note (optional): who you met, landmarks, the gate colour, a phone number…";ta.setAttribute("aria-label","Trip note");c.appendChild(ta);
       const cnt=document.createElement("span");cnt.className="note";const upd=()=>{D.note=ta.value;cnt.textContent=ta.value.length+" / "+NOTE_MAX+(t.private?" · 🔒 locked":" · saved on this phone"+(t.cloudAt?" and backed up":""));};upd();ta.oninput=upd;c.appendChild(cnt);
@@ -1096,7 +1104,7 @@ function renderTrips(){
       setTimeout(()=>inp.focus(),0);}
     else{const h=document.createElement("h3");h.textContent=t.name;if(t.sample){const g=document.createElement("span");g.className="tag";g.textContent="Sample";h.appendChild(g);}if(t.shared){const g=document.createElement("span");g.className="tag";g.textContent="Shared";h.appendChild(g);}c.appendChild(h);}
     const m=document.createElement("div");m.className="meta";m.textContent=(t.cloudAt&&!t.cloudDirty?"☁️ ":(isPremium()&&!t.sample&&!t.private?"⏳ ":""))+(t.audio?"🎙️ ":"")+fmtDate(t.created)+" · "+fmtDist(st.d)+" · "+fmtDur(st.dur)+(tripMode(t)?(tripMode(t)==="walk"?" on foot":" by vehicle"):"")+" · "+st.stops+(st.stops===1?" stop":" stops");c.appendChild(m);
-    {const tl=timesLine(t);if(tl){const tm=document.createElement("div");tm.className="meta";tm.title="About how long this route takes on foot, by okada or keke, and by car";tm.textContent="About: "+tl;c.appendChild(tm);}}
+    {const tl=timesLine(t);if(tl){const tm=document.createElement("div");tm.className="meta";tm.title="About how long this route takes on foot, by motorbike, and by car";tm.textContent="About: "+tl;c.appendChild(tm);}}
     if(S.savedId===t.id){const ok=document.createElement("span");ok.className="note";ok.style.color="var(--accent)";ok.style.fontWeight="700";ok.textContent="✓ Saved";c.appendChild(ok);}
     if(S.editId!==t.id&&startOf(t)){const sb=document.createElement("div");sb.className="meta";sb.textContent="📍 Starts at: "+startOf(t);c.appendChild(sb);}
     if(S.editId!==t.id&&noteOf(t)){const nb=document.createElement("p");nb.className="tnote";nb.textContent="📝 "+noteOf(t);c.appendChild(nb);}
@@ -1104,7 +1112,7 @@ function renderTrips(){
     const r=document.createElement("div");r.className="row";
     r.append(mk("Replay","btn sm primary",()=>{pick(t.id);setTab("replay");}),mk("Take me back","btn sm",()=>{pick(t.id);setDir("back");setTab("back");}),mk("Go there again","btn sm",()=>{pick(t.id);setDir("there");setTab("back");}),
       mk("Share","btn sm",()=>{pick(t.id);openShare(t,false);}),...(t.shared?[dirLink(t)]:[]),mk(noteOf(t)||photosOf(t).length?"Rename / note":(isPremium()?"Rename / note / photos":"Rename / add note"),"btn sm",()=>{S.editId=t.id;renderTrips();}),
-      ...(WBH("tripButtons",t)||[]),...(!t.sample&&!t.shared&&window.WBPlaces&&window.WBPremium&&WBPremium.enabled?[mk("🏢 Business link","btn sm",()=>WBPlaces.openCreate(t))]:[]),mk("Delete","btn sm danger",()=>{S.confirmId=t.id;renderTrips();}));
+      ...(WBH("tripButtons",t)||[]),...(window.WBRecord&&!t.sample?[mk("📄 Property record","btn sm",()=>WBRecord.open(t))]:[]),...(!t.sample&&!t.shared&&window.WBPlaces&&window.WBPremium&&WBPremium.enabled?[mk("🏢 Business link","btn sm",()=>WBPlaces.openCreate(t))]:[]),mk("Delete","btn sm danger",()=>{S.confirmId=t.id;renderTrips();}));
     c.appendChild(r);
     if(S.confirmId===t.id){const q=document.createElement("div");q.className="row";q.style.alignItems="center";const s=document.createElement("span");s.className="note warn";s.textContent=t.audio?"Delete this trip and its voice recording for good?":"Delete this trip for good?";
       q.append(s,mk("Delete","btn sm danger",()=>withPin("Enter your PIN to delete this trip",()=>{if(t.audio){if(VP.tripId===t.id)voiceRelease();vDelete(t.audio.id);}WBH("tripDeleted",t);S.trips=S.trips.filter(x=>x.id!==t.id);if(S.selId===t.id)S.selId=S.trips[0]?S.trips[0].id:null;S.confirmId=null;saveTrips();if(S.back&&S.back.G.id===t.id)backEnd();renderAll();})),mk("Keep","btn sm",()=>{S.confirmId=null;renderTrips();}));c.appendChild(q);}
@@ -1126,6 +1134,12 @@ const ADS_URL="https://wakaback.app/ads.json";
 const ADS_KEY="wayback.ads.v1";
 const TZ_CC={"Europe/Andorra":"AD","Asia/Dubai":"AE","Asia/Kabul":"AF","America/Antigua":"AG","America/Anguilla":"AI","Europe/Tirane":"AL","Asia/Yerevan":"AM","Africa/Luanda":"AO","Antarctica/McMurdo":"AQ","Antarctica/Casey":"AQ","Antarctica/Davis":"AQ","Antarctica/DumontDUrville":"AQ","Antarctica/Mawson":"AQ","Antarctica/Palmer":"AQ","Antarctica/Rothera":"AQ","Antarctica/Syowa":"AQ","Antarctica/Troll":"AQ","Antarctica/Vostok":"AQ","America/Argentina/Buenos_Aires":"AR","America/Argentina/Cordoba":"AR","America/Argentina/Salta":"AR","America/Argentina/Jujuy":"AR","America/Argentina/Tucuman":"AR","America/Argentina/Catamarca":"AR","America/Argentina/La_Rioja":"AR","America/Argentina/San_Juan":"AR","America/Argentina/Mendoza":"AR","America/Argentina/San_Luis":"AR","America/Argentina/Rio_Gallegos":"AR","America/Argentina/Ushuaia":"AR","Pacific/Pago_Pago":"AS","Europe/Vienna":"AT","Australia/Lord_Howe":"AU","Antarctica/Macquarie":"AU","Australia/Hobart":"AU","Australia/Melbourne":"AU","Australia/Sydney":"AU","Australia/Broken_Hill":"AU","Australia/Brisbane":"AU","Australia/Lindeman":"AU","Australia/Adelaide":"AU","Australia/Darwin":"AU","Australia/Perth":"AU","Australia/Eucla":"AU","America/Aruba":"AW","Europe/Mariehamn":"AX","Asia/Baku":"AZ","Europe/Sarajevo":"BA","America/Barbados":"BB","Asia/Dhaka":"BD","Europe/Brussels":"BE","Africa/Ouagadougou":"BF","Europe/Sofia":"BG","Asia/Bahrain":"BH","Africa/Bujumbura":"BI","Africa/Porto-Novo":"BJ","America/St_Barthelemy":"BL","Atlantic/Bermuda":"BM","Asia/Brunei":"BN","America/La_Paz":"BO","America/Kralendijk":"BQ","America/Noronha":"BR","America/Belem":"BR","America/Fortaleza":"BR","America/Recife":"BR","America/Araguaina":"BR","America/Maceio":"BR","America/Bahia":"BR","America/Sao_Paulo":"BR","America/Campo_Grande":"BR","America/Cuiaba":"BR","America/Santarem":"BR","America/Porto_Velho":"BR","America/Boa_Vista":"BR","America/Manaus":"BR","America/Eirunepe":"BR","America/Rio_Branco":"BR","America/Nassau":"BS","Asia/Thimphu":"BT","Africa/Gaborone":"BW","Europe/Minsk":"BY","America/Belize":"BZ","America/St_Johns":"CA","America/Halifax":"CA","America/Glace_Bay":"CA","America/Moncton":"CA","America/Goose_Bay":"CA","America/Blanc-Sablon":"CA","America/Toronto":"CA","America/Iqaluit":"CA","America/Atikokan":"CA","America/Winnipeg":"CA","America/Resolute":"CA","America/Rankin_Inlet":"CA","America/Regina":"CA","America/Swift_Current":"CA","America/Edmonton":"CA","America/Cambridge_Bay":"CA","America/Inuvik":"CA","America/Vancouver":"CA","America/Creston":"CA","America/Dawson_Creek":"CA","America/Fort_Nelson":"CA","America/Whitehorse":"CA","America/Dawson":"CA","Indian/Cocos":"CC","Africa/Kinshasa":"CD","Africa/Lubumbashi":"CD","Africa/Bangui":"CF","Africa/Brazzaville":"CG","Europe/Zurich":"CH","Africa/Abidjan":"CI","Pacific/Rarotonga":"CK","America/Santiago":"CL","America/Coyhaique":"CL","America/Punta_Arenas":"CL","Pacific/Easter":"CL","Africa/Douala":"CM","Asia/Shanghai":"CN","Asia/Urumqi":"CN","America/Bogota":"CO","America/Costa_Rica":"CR","America/Havana":"CU","Atlantic/Cape_Verde":"CV","America/Curacao":"CW","Indian/Christmas":"CX","Asia/Nicosia":"CY","Asia/Famagusta":"CY","Europe/Prague":"CZ","Europe/Berlin":"DE","Europe/Busingen":"DE","Africa/Djibouti":"DJ","Europe/Copenhagen":"DK","America/Dominica":"DM","America/Santo_Domingo":"DO","Africa/Algiers":"DZ","America/Guayaquil":"EC","Pacific/Galapagos":"EC","Europe/Tallinn":"EE","Africa/Cairo":"EG","Africa/El_Aaiun":"EH","Africa/Asmara":"ER","Europe/Madrid":"ES","Africa/Ceuta":"ES","Atlantic/Canary":"ES","Africa/Addis_Ababa":"ET","Europe/Helsinki":"FI","Pacific/Fiji":"FJ","Atlantic/Stanley":"FK","Pacific/Chuuk":"FM","Pacific/Pohnpei":"FM","Pacific/Kosrae":"FM","Atlantic/Faroe":"FO","Europe/Paris":"FR","Africa/Libreville":"GA","Europe/London":"GB","America/Grenada":"GD","Asia/Tbilisi":"GE","America/Cayenne":"GF","Europe/Guernsey":"GG","Africa/Accra":"GH","Europe/Gibraltar":"GI","America/Nuuk":"GL","America/Danmarkshavn":"GL","America/Scoresbysund":"GL","America/Thule":"GL","Africa/Banjul":"GM","Africa/Conakry":"GN","America/Guadeloupe":"GP","Africa/Malabo":"GQ","Europe/Athens":"GR","Atlantic/South_Georgia":"GS","America/Guatemala":"GT","Pacific/Guam":"GU","Africa/Bissau":"GW","America/Guyana":"GY","Asia/Hong_Kong":"HK","America/Tegucigalpa":"HN","Europe/Zagreb":"HR","America/Port-au-Prince":"HT","Europe/Budapest":"HU","Asia/Jakarta":"ID","Asia/Pontianak":"ID","Asia/Makassar":"ID","Asia/Jayapura":"ID","Europe/Dublin":"IE","Asia/Jerusalem":"IL","Europe/Isle_of_Man":"IM","Asia/Kolkata":"IN","Indian/Chagos":"IO","Asia/Baghdad":"IQ","Asia/Tehran":"IR","Atlantic/Reykjavik":"IS","Europe/Rome":"IT","Europe/Jersey":"JE","America/Jamaica":"JM","Asia/Amman":"JO","Asia/Tokyo":"JP","Africa/Nairobi":"KE","Asia/Bishkek":"KG","Asia/Phnom_Penh":"KH","Pacific/Tarawa":"KI","Pacific/Kanton":"KI","Pacific/Kiritimati":"KI","Indian/Comoro":"KM","America/St_Kitts":"KN","Asia/Pyongyang":"KP","Asia/Seoul":"KR","Asia/Kuwait":"KW","America/Cayman":"KY","Asia/Almaty":"KZ","Asia/Qyzylorda":"KZ","Asia/Qostanay":"KZ","Asia/Aqtobe":"KZ","Asia/Aqtau":"KZ","Asia/Atyrau":"KZ","Asia/Oral":"KZ","Asia/Vientiane":"LA","Asia/Beirut":"LB","America/St_Lucia":"LC","Europe/Vaduz":"LI","Asia/Colombo":"LK","Africa/Monrovia":"LR","Africa/Maseru":"LS","Europe/Vilnius":"LT","Europe/Luxembourg":"LU","Europe/Riga":"LV","Africa/Tripoli":"LY","Africa/Casablanca":"MA","Europe/Monaco":"MC","Europe/Chisinau":"MD","Europe/Podgorica":"ME","America/Marigot":"MF","Indian/Antananarivo":"MG","Pacific/Majuro":"MH","Pacific/Kwajalein":"MH","Europe/Skopje":"MK","Africa/Bamako":"ML","Asia/Yangon":"MM","Asia/Ulaanbaatar":"MN","Asia/Hovd":"MN","Asia/Macau":"MO","Pacific/Saipan":"MP","America/Martinique":"MQ","Africa/Nouakchott":"MR","America/Montserrat":"MS","Europe/Malta":"MT","Indian/Mauritius":"MU","Indian/Maldives":"MV","Africa/Blantyre":"MW","America/Mexico_City":"MX","America/Cancun":"MX","America/Merida":"MX","America/Monterrey":"MX","America/Matamoros":"MX","America/Chihuahua":"MX","America/Ciudad_Juarez":"MX","America/Ojinaga":"MX","America/Mazatlan":"MX","America/Bahia_Banderas":"MX","America/Hermosillo":"MX","America/Tijuana":"MX","Asia/Kuala_Lumpur":"MY","Asia/Kuching":"MY","Africa/Maputo":"MZ","Africa/Windhoek":"NA","Pacific/Noumea":"NC","Africa/Niamey":"NE","Pacific/Norfolk":"NF","Africa/Lagos":"NG","America/Managua":"NI","Europe/Amsterdam":"NL","Europe/Oslo":"NO","Asia/Kathmandu":"NP","Pacific/Nauru":"NR","Pacific/Niue":"NU","Pacific/Auckland":"NZ","Pacific/Chatham":"NZ","Asia/Muscat":"OM","America/Panama":"PA","America/Lima":"PE","Pacific/Tahiti":"PF","Pacific/Marquesas":"PF","Pacific/Gambier":"PF","Pacific/Port_Moresby":"PG","Pacific/Bougainville":"PG","Asia/Manila":"PH","Asia/Karachi":"PK","Europe/Warsaw":"PL","America/Miquelon":"PM","Pacific/Pitcairn":"PN","America/Puerto_Rico":"PR","Asia/Gaza":"PS","Asia/Hebron":"PS","Europe/Lisbon":"PT","Atlantic/Madeira":"PT","Atlantic/Azores":"PT","Pacific/Palau":"PW","America/Asuncion":"PY","Asia/Qatar":"QA","Indian/Reunion":"RE","Europe/Bucharest":"RO","Europe/Belgrade":"RS","Europe/Kaliningrad":"RU","Europe/Moscow":"RU","Europe/Simferopol":"UA","Europe/Kirov":"RU","Europe/Volgograd":"RU","Europe/Astrakhan":"RU","Europe/Saratov":"RU","Europe/Ulyanovsk":"RU","Europe/Samara":"RU","Asia/Yekaterinburg":"RU","Asia/Omsk":"RU","Asia/Novosibirsk":"RU","Asia/Barnaul":"RU","Asia/Tomsk":"RU","Asia/Novokuznetsk":"RU","Asia/Krasnoyarsk":"RU","Asia/Irkutsk":"RU","Asia/Chita":"RU","Asia/Yakutsk":"RU","Asia/Khandyga":"RU","Asia/Vladivostok":"RU","Asia/Ust-Nera":"RU","Asia/Magadan":"RU","Asia/Sakhalin":"RU","Asia/Srednekolymsk":"RU","Asia/Kamchatka":"RU","Asia/Anadyr":"RU","Africa/Kigali":"RW","Asia/Riyadh":"SA","Pacific/Guadalcanal":"SB","Indian/Mahe":"SC","Africa/Khartoum":"SD","Europe/Stockholm":"SE","Asia/Singapore":"SG","Atlantic/St_Helena":"SH","Europe/Ljubljana":"SI","Arctic/Longyearbyen":"SJ","Europe/Bratislava":"SK","Africa/Freetown":"SL","Europe/San_Marino":"SM","Africa/Dakar":"SN","Africa/Mogadishu":"SO","America/Paramaribo":"SR","Africa/Juba":"SS","Africa/Sao_Tome":"ST","America/El_Salvador":"SV","America/Lower_Princes":"SX","Asia/Damascus":"SY","Africa/Mbabane":"SZ","America/Grand_Turk":"TC","Africa/Ndjamena":"TD","Indian/Kerguelen":"TF","Africa/Lome":"TG","Asia/Bangkok":"TH","Asia/Dushanbe":"TJ","Pacific/Fakaofo":"TK","Asia/Dili":"TL","Asia/Ashgabat":"TM","Africa/Tunis":"TN","Pacific/Tongatapu":"TO","Europe/Istanbul":"TR","America/Port_of_Spain":"TT","Pacific/Funafuti":"TV","Asia/Taipei":"TW","Africa/Dar_es_Salaam":"TZ","Europe/Kyiv":"UA","Africa/Kampala":"UG","Pacific/Midway":"UM","Pacific/Wake":"UM","America/New_York":"US","America/Detroit":"US","America/Kentucky/Louisville":"US","America/Kentucky/Monticello":"US","America/Indiana/Indianapolis":"US","America/Indiana/Vincennes":"US","America/Indiana/Winamac":"US","America/Indiana/Marengo":"US","America/Indiana/Petersburg":"US","America/Indiana/Vevay":"US","America/Chicago":"US","America/Indiana/Tell_City":"US","America/Indiana/Knox":"US","America/Menominee":"US","America/North_Dakota/Center":"US","America/North_Dakota/New_Salem":"US","America/North_Dakota/Beulah":"US","America/Denver":"US","America/Boise":"US","America/Phoenix":"US","America/Los_Angeles":"US","America/Anchorage":"US","America/Juneau":"US","America/Sitka":"US","America/Metlakatla":"US","America/Yakutat":"US","America/Nome":"US","America/Adak":"US","Pacific/Honolulu":"US","America/Montevideo":"UY","Asia/Samarkand":"UZ","Asia/Tashkent":"UZ","Europe/Vatican":"VA","America/St_Vincent":"VC","America/Caracas":"VE","America/Tortola":"VG","America/St_Thomas":"VI","Asia/Ho_Chi_Minh":"VN","Pacific/Efate":"VU","Pacific/Wallis":"WF","Pacific/Apia":"WS","Asia/Aden":"YE","Indian/Mayotte":"YT","Africa/Johannesburg":"ZA","Africa/Lusaka":"ZM","Africa/Harare":"ZW","Asia/Calcutta":"IN","Asia/Katmandu":"NP","Asia/Saigon":"VN","Asia/Rangoon":"MM","Africa/Asmera":"ER","Atlantic/Faeroe":"FO","America/Buenos_Aires":"AR","Europe/Kiev":"UA","Pacific/Truk":"FM","Pacific/Ponape":"FM","Asia/Ulan_Bator":"MN","Africa/Timbuktu":"ML"}; // every time zone → country
 const AD_REGIONS={"AFRICA":["AO","BF","BI","BJ","BW","CD","CF","CG","CI","CM","CV","DJ","DZ","EG","EH","ER","ES","ET","GA","GH","GM","GN","GQ","GW","KE","KM","LR","LS","LY","MA","MG","ML","MR","MU","MW","MZ","NA","NE","NG","RE","RW","SC","SD","SH","SL","SN","SO","SS","ST","SZ","TD","TG","TN","TZ","UG","YT","ZA","ZM","ZW"],"WEST_AFRICA":["BF","BJ","CI","CV","GH","GM","GN","GW","LR","ML","MR","NE","NG","SL","SN","TG"],"EUROPE":["AD","AL","AT","AX","BA","BE","BG","BY","CH","CZ","DE","DK","EE","ES","FI","FR","GB","GG","GI","GR","HR","HU","IE","IM","IS","IT","JE","LI","LT","LU","LV","MC","MD","ME","MK","MT","NL","NO","PL","PT","RO","RS","RU","SE","SI","SK","SM","TR","UA","VA"],"AMERICAS":["AG","AI","AR","AW","BB","BL","BO","BQ","BR","BS","BZ","CA","CL","CO","CR","CU","CW","DM","DO","EC","GD","GF","GL","GP","GT","GY","HN","HT","JM","KN","KY","LC","MF","MQ","MS","MX","NI","PA","PE","PM","PR","PY","SR","SV","SX","TC","TT","US","UY","VC","VE","VG","VI"],"ASIA":["AE","AF","AM","AZ","BD","BH","BN","BT","CN","CY","GE","HK","ID","IL","IN","IQ","IR","JO","JP","KG","KH","KP","KR","KW","KZ","LA","LB","LK","MM","MN","MO","MY","NP","OM","PH","PK","PS","QA","RU","SA","SG","SY","TH","TJ","TL","TM","TW","UZ","VN","YE"],"OCEANIA":["AS","AU","CK","CL","EC","FJ","FM","GU","KI","MH","MP","NC","NF","NR","NU","NZ","PF","PG","PN","PW","SB","TK","TO","TV","UM","US","VU","WF","WS"]};
+const EMERG={US:"911",CA:"911",MX:"911",PR:"911",PH:"911",AR:"911",CR:"911",PA:"911",SV:"911",HN:"911",DO:"911",VE:"911",UY:"911",PY:"911",EC:"911",
+GB:"999",IE:"112",HK:"999",MO:"999",MY:"999",SG:"999",BD:"999",KE:"999",UG:"999",TZ:"112",QA:"999",AE:"999",BH:"999",KW:"112",SA:"911",JO:"911",
+AU:"000",NZ:"111",JP:"110",CN:"110",TW:"110",KR:"112",IN:"112",PK:"15",TH:"191",VN:"113",ID:"112",EG:"122",MA:"19",GH:"112",NG:"112",
+BR:"190",CO:"123",PE:"105",CL:"133",RU:"112",TR:"112"};
+function emergencyNumber(){const cc=userCountry();return EMERG[cc]||"112";}
+try{document.querySelectorAll(".emnum").forEach(e=>e.textContent=emergencyNumber());}catch(e){}
 function userCountry(){
   try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;if(TZ_CC[tz])return TZ_CC[tz];}catch(e){}
   try{const m=(navigator.language||"").match(/-([A-Za-z]{2})$/);if(m)return m[1].toUpperCase();}catch(e){}
@@ -1262,7 +1276,7 @@ function sosMessage(p,state){
   if(S.rec&&S.rec.B.points.length>=2){const B=S.rec.B;const pts=B.points.concat(p&&!p.fromTrip?[{lat:p.lat,lon:p.lon,t:p.t||Date.now()}]:[]);
     m+="\nFollow my route to me with WakaBack: "+SITE+"#t="+encodeTrip({name:"SOS route "+fmtClock(Date.now()),created:pts[0].t,points:pts,stops:B.stops});}
   else if(p)m+="\nFind me with WakaBack: "+findMeLink(p);
-  return m+"\nPlease call me. If you can't reach me, call 112.";}
+  return m+"\nPlease call me. If you can't reach me, call the emergency services.";}
 function openSOS(p,state){
   SOSLAST=[p,state];{const g=sosTrip();if(g)noteOption(g,"Add my note from “"+g.name+"”",()=>sosMessage(SOSLAST[0],SOSLAST[1]));else noteOption(null);}
   const text=sosMessage(p,state);SH.text=text;
@@ -1275,7 +1289,7 @@ function openSOS(p,state){
   $("sh-msg").textContent=text;$("sh-len").textContent=text.length+" characters, about "+Math.ceil(text.length/153)+" SMS";
   $("sh-sms").href=smsHref(text);
   $("sh-wa").href="https://wa.me/?text="+encodeURIComponent(text);
-  $("sh-to").textContent=CONTACTS.length?"To: "+contactNames():"";$("sh-call").hidden=false;
+  $("sh-to").textContent=CONTACTS.length?"To: "+contactNames():"";$("sh-call").hidden=false;{const em=emergencyNumber();$("sh-call").href="tel:"+em;$("sh-call").textContent="📞 Call "+em;}
   $("sh-copy").textContent="Copy message";$("share").hidden=false;}
 function triggerSOS(){
   WBH("sos",{});
@@ -1315,14 +1329,24 @@ try{if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>{BATT.le
 
 // ---------- unfinished trip recovery ----------
 const IKEY="wayback.inprogress.v1";let lastSnap=0;
-function snapRec(force){if(!S.rec||S.rec.demo)return;const now=Date.now();if(!force&&now-lastSnap<5000)return;lastSnap=now;
-  const B=S.rec.B;try{localStorage.setItem(IKEY,JSON.stringify({points:B.points.concat(B.last&&B.last!==B.points[B.points.length-1]?[B.last]:[]),stops:B.stops.concat(B.open?[B.open]:[]),shared:!!S.rec.shared,voice:S.rec.voice&&S.rec.voice.ok?{id:S.rec.voice.id,start:S.rec.voice.start,mime:S.rec.voice.mime}:null}));}catch(e){}}
+// Long trips (Abuja to Lagos is 150,000+ points): the backup is packed small (about 15 bytes a point)
+// and written less often as the trip grows, so it always fits and doesn't drain the battery.
+function packPts(pts){if(!pts.length)return "";const t0=pts[0].t;let la=0,lo=0,ts=0;const o=[t0];
+  for(const p of pts){const a=Math.round(p.lat*1e5),b=Math.round(p.lon*1e5),c=Math.round((p.t-t0)/1000);o.push(a-la,b-lo,c-ts);la=a;lo=b;ts=c;}return o.join(",");}
+function unpackPts(str){const v=String(str||"").split(",").map(Number);if(v.length<4)return [];const t0=v[0];const out=[];let la=0,lo=0,ts=0;
+  for(let i=1;i+2<v.length;i+=3){la+=v[i];lo+=v[i+1];ts+=v[i+2];out.push({lat:la/1e5,lon:lo/1e5,t:t0+ts*1000});}return out;}
+function snapRec(force){if(!S.rec||S.rec.demo)return;const now=Date.now();const n=S.rec.B.points.length;const gap=n<5000?5000:n<50000?20000:45000;
+  if(!force&&now-lastSnap<gap)return;lastSnap=now;
+  const B=S.rec.B;const pts=B.points.concat(B.last&&B.last!==B.points[B.points.length-1]?[B.last]:[]);
+  const o={pk:packPts(pts),marks:(B.marks||[]).map(m=>Object.assign({},m,{photo:undefined})),stops:B.stops.concat(B.open?[B.open]:[]),shared:!!S.rec.shared,voice:S.rec.voice&&S.rec.voice.ok?{id:S.rec.voice.id,start:S.rec.voice.start,mime:S.rec.voice.mime}:null};
+  try{localStorage.setItem(IKEY,JSON.stringify(o));}catch(e){try{o.pk=packPts(simplify(pts,3));localStorage.setItem(IKEY,JSON.stringify(o));}catch(e2){}}}
 window.addEventListener("pagehide",()=>snapRec(true));
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")snapRec(true);});
 function clearSnap(){try{localStorage.removeItem(IKEY);}catch(e){}}
 function recoverSnap(){let o=null;try{o=JSON.parse(localStorage.getItem(IKEY)||"null");}catch(e){}clearSnap();
+  if(o&&typeof o.pk==="string")o.points=unpackPts(o.pk);
   if(!o||!Array.isArray(o.points)||o.points.length<2)return null;
-  const t={id:"t"+Date.now(),name:"Unfinished trip, "+fmtDate(o.points[0].t)+" (recovered)",created:o.points[0].t,points:o.points,stops:o.stops||[]};
+  const t={id:"t"+Date.now(),name:"Unfinished trip, "+fmtDate(o.points[0].t)+" (recovered)",created:o.points[0].t,points:o.points,stops:o.stops||[]};if(Array.isArray(o.marks)&&o.marks.length)t.marks=o.marks;
   if(o.voice&&o.voice.id)t.audio={...o.voice,dur:Math.max(0,o.points[o.points.length-1].t-o.voice.start),bytes:0};
   S.trips.unshift(t);S.selId=t.id;saveTrips();return t;}
 
@@ -1416,6 +1440,7 @@ function quickGo(k){
   if(k==="places"){if(window.WBPlaces)WBPlaces.openMine();return;}
   if(k==="invite"){if(window.WBInvite)WBInvite.tellFriend();return;}
   if(k==="find"){if(window.WBPlaces)WBPlaces.openFind();return;}
+  if(k==="record"){if(window.WBRecord)WBRecord.home();return;}
   if(k==="guide")return infoSheet("❓ How to use WakaBack",'<ol class="steps">'+
     '<li><b>Record:</b> tap <b>Start recording</b>, then lock your phone and go. It works without data.</li>'+
     '<li><b>Take me back:</b> on <b>Trips</b>, tap <b>Take me back</b> on a trip. WakaBack talks you back along the same path, turn by turn.</li>'+
@@ -1445,6 +1470,11 @@ function moveHeading(pts,cur){if(!pts||!pts.length||!cur)return S.hdLast==null?n
   for(let i=pts.length-1,n=0;i>=0&&n<80;i--,n++){if(dist(pts[i],cur)>=10){prev=pts[i];break;}}
   if(!prev)return S.hdLast==null?null:S.hdLast;const b=bearing(prev,cur);
   if(S.hdLast==null)S.hdLast=b;else{const d=((b-S.hdLast+540)%360)-180;S.hdLast=(S.hdLast+d*0.5+360)%360;}return S.hdLast;}
+// Long routes (hours of driving) are drawn from a lighter copy: about 5,000 points look the same on a phone screen.
+const DRAWMAX=5000;
+function thinForDraw(a){if(!a||a.length<=DRAWMAX)return a;const c=thinForDraw.c;
+  if(c&&c.src===a&&a.length>=c.len&&a.length-c.len<600)return c.out.concat(a.slice(c.len));
+  const k=Math.ceil(a.length/DRAWMAX),out=[];for(let i=0;i<a.length;i+=k)out.push(a[i]);out.push(a[a.length-1]);thinForDraw.c={src:a,len:a.length,out};return out;}
 function draw(){
   const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
@@ -1455,6 +1485,7 @@ function draw(){
   if(S.tab==="record"&&S.rec){main=S.rec.B.points;cur=S.rec.cur;label="Recording";stops=S.rec.B.stops.concat(S.rec.B.open?[S.rec.B.open]:[]);}
   else if(S.tab==="back"&&S.back&&t&&S.back.G.id===t.id){main=S.back.G.path;extra=S.back.trail;cur=S.back.cur;label="Going back";stops=t.stops;}
   else if(t){main=t.points;stops=t.stops;label=t.name;if(S.tab==="replay"&&S.play&&S.play.id===t.id){cur=playPos();played=cur;}}
+  main=thinForDraw(main);
   if(label==="Going back"&&S.back&&S.back.G.dir==="there")label="Going there again";$("maplabel").textContent=label;
   const all=(main||[]).concat(extra||[]).concat(cur?[cur]:[]);
   if(!all.length){ctx.fillStyle=C.muted;ctx.font="500 14px "+css("--f-body");ctx.textAlign="center";ctx.fillText(S.rec?"Waiting for your first position…":"Your route will appear here",w/2,h/2);return;}
@@ -1498,6 +1529,8 @@ function draw(){
   if(extra)line(extra,C.trail,3.5);
   // stops
   stops.forEach(s=>{const [x,y]=X(s);ctx.beginPath();ctx.arc(x,y,8,0,7);ctx.fillStyle=C.surface;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=C.trail;ctx.stroke();});
+  // marked points (pillars, gates…): numbered amber dots
+  {const mk_=S.tab==="record"&&S.rec?(S.rec.B.marks||[]):(t&&t.marks)||[];mk_.forEach((m,k)=>{const [x,y]=X(m);ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.fillStyle="#f3b51b";ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=C.surface;ctx.stroke();ctx.fillStyle="#10241b";ctx.font="700 11px "+css("--f-body");ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(k+1),x,y+0.5);});}
   // pins: A = where the trip began, B = where it ended
   const pin=(p,txt,fill)=>{const [x,y]=X(p);ctx.beginPath();ctx.arc(x,y,11,0,7);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=C.surface;ctx.stroke();ctx.fillStyle=C.surface;ctx.font="700 11px "+css("--f-body");ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(txt,x,y+0.5);};
   if(main&&main.length){const isBack=S.tab==="back"&&S.back&&S.back.G.dir!=="there";const first=main[0],last=main[main.length-1];
@@ -1553,6 +1586,13 @@ renderVoiceBtn();
 $("helpbtn").onclick=()=>setTab(S.tab==="help"?"trips":"help");
 document.querySelectorAll("#quick [data-open]").forEach(b=>b.onclick=()=>openSettings(b.dataset.open));
 document.querySelectorAll("#quick [data-go]").forEach(b=>b.onclick=()=>quickGo(b.dataset.go));
+// Help: each section is a box; tap its title to open or close it, so nobody has to scroll past everything
+{const ICO={"Contact us":"✉️","Advertise on WakaBack":"📢","Stay safe from scammers":"🛡️","Your privacy":"🔒"};
+ document.querySelectorAll("#v-help > section").forEach(sec=>{const h=sec.querySelector(":scope > h2");if(!h)return;
+  const head=document.createElement("button");head.type="button";head.className="hhead";head.setAttribute("aria-expanded","false");
+  const ic=document.createElement("span");ic.className="hico";ic.textContent=ICO[h.textContent.trim()]||"•";head.append(ic,h);
+  const body=document.createElement("div");body.className="hbody";while(sec.firstChild)body.appendChild(sec.firstChild);
+  sec.append(head,body);head.onclick=()=>{const o=sec.classList.toggle("open");head.setAttribute("aria-expanded",String(o));};});}
 $("set-back").onclick=()=>setTab(S.setBack||"record");
 $("copymail").onclick=()=>copyText("wakabackapp@gmail.com",$("mail1"),{set textContent(v){$("copymail").textContent=v==="Copy code"?"Copy email":v;}});
 loadAds();
@@ -1719,16 +1759,20 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
   else if(AL.awayAt&&Date.now()-AL.awayAt>60000)lockNow();});
 renderAppLock();if(alOn())lockNow();else document.documentElement.classList.remove("al-locked");
 
+{const rm=$("recmark");if(rm)rm.onclick=()=>{if(window.WBRecord)WBRecord.markPoint();};}
 window.WBApp={S,saveTrips,mk,pick,vDelete,voiceRelease,saveTripsRaw:list=>persistTrips(list),tripsReady,
   photosOf,shrinkPhoto,LOC,openSettings,setDir,setShareCid:id=>{SH.cid=id||null;if(SH.t)shText(shareMessage(SH.t,SH.live,SH.inc,SH.cid));},shareState:()=>({inc:SH.inc,cid:SH.cid,t:SH.t}),withPin,lockNow,kvGet,kvSet,storageWarn,renderAll,renderRec,renderAds,setTab,encodeTrip,decodeTrip,vGetAll,vPut,startGPS,recStart,recStop,openText,refreshSOS,
-  fmtDist,fmtDur,fmtClock,fmtDate,pathLen,SITE,lastKnown,say,NATIVE,IS_ANDROID,$,WN,sendWhatsApp:text=>{if(NATIVE&&WN){WN.shareText({text,package:"com.whatsapp"}).catch(()=>WN.shareText({text,package:"com.whatsapp.w4b"})).catch(()=>WN.shareText({text})).catch(()=>{});}else window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener");},get contacts(){return CONTACTS;},voiceConsentGiven:()=>{try{return localStorage.getItem("wayback.voiceconsent.v1")==="yes";}catch(e){return false;}}};
+  fmtDist,fmtDur,fmtClock,fmtDate,pathLen,SITE,simplify,startOf,noteOf,bearing,dist,draw,lastKnown,say,NATIVE,IS_ANDROID,$,WN,sendWhatsApp:text=>{if(NATIVE&&WN){WN.shareText({text,package:"com.whatsapp"}).catch(()=>WN.shareText({text,package:"com.whatsapp.w4b"})).catch(()=>WN.shareText({text})).catch(()=>{});}else window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank","noopener");},get contacts(){return CONTACTS;},voiceConsentGiven:()=>{try{return localStorage.getItem("wayback.voiceconsent.v1")==="yes";}catch(e){return false;}}};
 WBH("ready",{});
 })();
 </script>
+<script src="intl.js"></script>
 <script src="premium-config.js"></script>
 <script src="premium.js"></script>
 <script src="places.js"></script>
 <script src="qr.js"></script>
+<script src="poster.js"></script>
+<script src="record.js"></script>
 <script src="invite.js"></script>
 <script src="vault.js"></script>
 </body>

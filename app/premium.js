@@ -111,12 +111,13 @@
     } catch (e) {}
     WEBPAY.loaded = Date.now(); WEBPAY.loading = false; renderAcct();
   }
-  const naira = (n) => "₦" + Number(n).toLocaleString("en-NG");
+  const IN = window.WBIntl || { money: (n) => "₦" + Number(n).toLocaleString("en-US"), naira: (n) => "₦" + Number(n).toLocaleString("en-US"), payWays: () => "card, bank transfer or USSD", chargeNote: () => "", ng: true };
+  const naira = (n) => IN.money(n);
   function webPlansHTML(renew) {
     const pr = WEBPAY.prices || { pmonth: 1500, pyear: 15000 };
-    return `<div class="plans"><button class="plan" data-webplan="pmonth" type="button"><b>${naira(pr.pmonth)}</b><span>1 month</span></button>
-      <button class="plan" data-webplan="pyear" type="button"><b>${naira(pr.pyear)}</b><span>1 year, 2 months free</span></button></div>
-      <p class="note">Pay by card, bank transfer or USSD on Paystack's secure page. ${renew ? "The new time is added to the days you have left. " : ""}It does not renew by itself; we email you 3 days before it ends.</p>
+    return `<div class="plans"><button class="plan" data-webplan="pmonth" type="button"><b>${naira(pr.pmonth)}</b><span>1 month${IN.ng ? "" : " · " + IN.naira(pr.pmonth)}</span></button>
+      <button class="plan" data-webplan="pyear" type="button"><b>${naira(pr.pyear)}</b><span>1 year, 2 months free${IN.ng ? "" : " · " + IN.naira(pr.pyear)}</span></button></div>
+      <p class="note">Pay by ${IN.payWays()} on Paystack's secure page. ${IN.chargeNote()} ${renew ? "The new time is added to the days you have left. " : ""}It does not renew by itself; we email you 3 days before it ends.</p>
       <p class="note">🔒 WakaBack never asks for your password or OTP, and never takes payment by phone call or into a personal account.</p>`;
   }
   function renderAcct() {
@@ -615,6 +616,16 @@
     placeStoreReady: () => { const st = P.placeStore; if (!st && P.rcReady) placeStoreLoad(); return !!(st && (st.month || st.year || st.event)); },
     // App lock "Forgot PIN?": proves the account password (needs internet)
     checkPassword: async (pw) => { if (!P.cloud || !P.user || !P.user.email) throw new Error("not signed in"); await P.cloud.signIn(P.user.email, pw); return true; },
+    // Property record PDFs: a short, cancellable online link to the route for the QR code (Premium, needs data once).
+    makeShareLink: async (t) => {
+      if (!ON || !P.cloud || !P.user || !P.premium) return null;
+      const id = P.cloud.newShareId(), app = A();
+      const doc = { owner: P.user.uid, name: String(t.name || "Trip").slice(0, 80), code: app.encodeTrip(t, true), createdAt: Date.now() };
+      const ph = app.photosOf(t).slice(0, 2); if (ph.length) doc.photos = ph;
+      await P.cloud.shareCreate(id, doc);
+      rememberShare({ id, name: String(t.name || "Trip") + " (property record)", at: Date.now() });
+      return id;
+    },
     _state: P };
 
   // ---------- start ----------

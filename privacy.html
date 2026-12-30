@@ -32,6 +32,7 @@
       <a href="./#how">How it works</a>
       <a href="./#uses">Uses</a>
       <a href="./#properties">Properties</a>
+      <a href="./#professionals">Professionals</a>
       <a href="business.html">For businesses</a>
       <a href="blog/">Guides</a>
       <a href="about.html">About</a>
@@ -65,6 +66,7 @@
 <h2>Business and event links</h2>
 <p>If you create a business or event link, the details you enter (name, type of place, start point, address, opening hours or event date, phone and WhatsApp numbers, note, photos and the route) are stored on our server and shown to anyone who opens the link while it is paid for. We also keep your account email to contact you about the link. Payments are handled by Google Play or Paystack; we never see your card details. You can edit or delete your link at any time in WakaBack. When you delete it, it stops working straight away.</p>
 <p><b>Find places.</b> Business links are shown in WakaBack's Find places search unless the owner turns this off (event links are not shown unless the organiser turns it on). The search shows the name, type, address, start point, opening hours, a small photo and the location of the gate. To sort places by distance, WakaBack uses your location on your phone only; it is not sent to us.</p>
+<p><b>Property records.</b> Property record PDFs, GPX and KML files are made on your phone from your own trip. The name, company, phone, email and logo you add for documents are saved on your phone only. With Premium, the QR code in the PDF uses an online copy of the route (and up to 2 of its photos) so the link is short; you can cancel it any time in Premium &amp; account, Your shared links. Without Premium, the route is inside the QR code itself and nothing is sent to us.</p>
 <p><b>Paying with Paystack.</b> When you pay for Premium on wakaback.app, or for a business or event link, by card, bank transfer or USSD, you pay on Paystack's secure page. WakaBack never sees or stores your card or bank details. Paystack tells us the payment reference, the amount and that it succeeded, and we keep that record with your link or your account (for Premium, the date your paid Premium ends). Paystack's own privacy policy covers what they collect.</p>
 <p><b>Visitor numbers.</b> When someone opens a business link or taps Guide me there, we add one to a daily count for that link (each phone counts once a day). We only keep the numbers, not who visited or where they were. The owner sees these numbers in WakaBack.</p>
 
@@ -138,9 +140,15 @@
       <li><a href="mailto:wakabackapp@gmail.com">wakabackapp@gmail.com</a></li>
       <li><a href="privacy.html">Privacy</a></li>
       <li><a href="terms.html">Terms, prices and refunds</a></li></ul></div>
-    <p class="legal">© 2026 Sabigo Connect Technologies, registered with the Corporate Affairs Commission, Nigeria. WakaBack never sells your location. In an emergency in Nigeria, call 112.</p>
+    <p class="legal">© 2026 Sabigo Connect Technologies. WakaBack never sells your location. In an emergency, call your local emergency number.</p>
   </div>
 </footer>
+<script>
+(function(){var ng=false;try{ng=Intl.DateTimeFormat().resolvedOptions().timeZone==="Africa/Lagos";}catch(e){}
+document.documentElement.classList.toggle('ng',ng);if(!ng)return;
+document.querySelectorAll('.px').forEach(function(e){e.textContent='₦'+Number(e.getAttribute('data-ngn')).toLocaleString('en-NG');});
+document.querySelectorAll('[data-ng]').forEach(function(e){e.textContent=e.getAttribute('data-ng');});})();
+</script>
 <script>
 (function(){var b=document.querySelector('.menu'),n=document.getElementById('nav'),t=document.getElementById('top');
 b.addEventListener('click',function(){var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o)});

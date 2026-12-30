@@ -7,7 +7,16 @@
   const A = () => window.WBApp;
   const PR = () => window.WBPremium;
   const CFG = window.WAKA_CONFIG || {};
-  const PRICES = Object.assign({ month: "₦3,000", year: "₦30,000", event: "₦3,000" }, CFG.placePrices || {});
+  const IN = window.WBIntl || { money: (n) => "₦" + Number(n).toLocaleString("en-US"), full: (n) => "₦" + Number(n).toLocaleString("en-US"), payWays: () => "card, bank transfer or USSD", chargeNote: () => "", ng: true };
+  const PRICES = Object.assign({ month: IN.money(3000), year: IN.money(30000), event: IN.money(3000) + " per event week" }, CFG.placePrices || {});
+  // Event links: ₦3,000 per week the event runs (1–7 days = 1 week); must start within 6 months, last at most 31 days. Same rules as the server.
+  const EV_DAY = 86400000, EV_WEEK_NGN = 3000;
+  const evDays = (s, e) => (s ? Math.floor(((e > s ? e : s) - s) / EV_DAY) + 1 : 1);
+  const evWeeks = (s, e) => Math.max(1, Math.ceil(evDays(s, e) / 7));
+  const evPrice = (s, e) => IN.full(evWeeks(s, e) * EV_WEEK_NGN);
+  const evProblem = (s, e) => !s ? "Choose the event date and time." : (e && e < s) ? "The end must be after the start." : (e > s ? e : s) < Date.now() - EV_DAY ? "This event has already ended."
+    : s > Date.now() + 183 * EV_DAY ? "Event links can be made up to 6 months before the event. Please come back closer to the date." : evDays(s, e) > 31 ? "Events longer than a month need a business link (" + IN.money(3000) + " a month)." : "";
+  const evText = (p) => evPrice(p.eventAt, p.eventEndAt) + (evWeeks(p.eventAt, p.eventEndAt) > 1 ? " (" + evWeeks(p.eventAt, p.eventEndAt) + " weeks)" : "");
   const SITE = "https://wakaback.app/";
   // Play Store link, once WakaBack is listed (premium-config.js: appUrl). Until then visitors are shown how to add the page to their phone.
   const APP_URL = CFG.appUrl || "";
@@ -41,7 +50,7 @@
     try { const c = cloud(); if (c && c.paystackReady) { const r = await c.paystackReady(); PS = { ready: !!(r && r.ready), launchMonth: (r && r.launchMonth) || 1500, premium: (r && r.premium) || null, checked: Date.now() }; } } catch (e) { PS.checked = Date.now() - 4 * 60000; }
     return PS.ready;
   }
-  const ngn = (n) => "₦" + Number(n).toLocaleString("en-NG");
+  const ngn = (n) => IN.full(n);
 
   // ---------- the sheet ----------
   function sheet() {
@@ -63,7 +72,7 @@
 .pl .pc{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .pl .getapp{background:var(--surface)}
 .pl .chip2{display:inline-block;font-size:.75rem;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--surface);border:1px solid var(--line)}
-.pl .chip2.live{background:#e5f4ea;border-color:#9bd0ad;color:#145c33}.pl .chip2.wait{background:#fff6df;border-color:#ecd38b;color:#6b5100}.pl .chip2.bad{background:#fdecea;border-color:#f1b5ab;color:#7a1c12}
+.pl .chip2.live{background:#e5f4ea;border-color:#9bd0ad;color:#145c33}.pl .chip2.wait{background:#fff6df;border-color:#ecd38b;color:#6b5100}.pl .chip2.bad{background:#fdecea;border-color:#f1b5ab;color:#7a1c12}.pl .chip2.grace{background:#fff1cc;border-color:#f3b51b;color:#6b4a00}
 .pl .hero{display:flex;gap:6px;overflow-x:auto}.pl .hero img{height:150px;border-radius:10px;object-fit:cover;cursor:zoom-in}
 .pl .ok{color:#145c33;font-weight:700;font-size:.85rem}
 .pl .rt{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;font-weight:400}.pl .rt small{display:block;color:var(--mut,#5b6b62)}
@@ -99,18 +108,22 @@
       listed: e.listed === undefined ? null : !!e.listed };
     const v = (k, d) => esc(e[k] != null ? e[k] : d || "");
     const evVal = e.eventAt ? new Date(e.eventAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+    const evEndVal = e.eventEndAt ? new Date(e.eventEndAt - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
     const b = show(`<h2>${existing ? "Edit" : "🏢 Make a"} business or event link</h2>
       <p class="note">${existing ? esc(e.name) : "People open your link, get Google Maps directions to your start point, then WakaBack guides them to your gate."}</p>
       <div class="seg" id="pl-kind"><button class="btn sm" data-k="business">🏢 Business or place</button><button class="btn sm" data-k="event">🎉 Event</button></div>
-      <label class="f">Name <input id="pl-name" maxlength="80" value="${v("name")}" placeholder="e.g. Mama Ngozi Kitchen, or Ada & Tunde's wedding"></label>
+      <label class="f">Name <input id="pl-name" maxlength="80" value="${v("name")}" placeholder="e.g. Corner Kitchen, or Sam &amp; Ada's wedding"></label>
+      <p class="note" id="pl-nametip" hidden></p>
       <label class="f" id="pl-catw">Type of place <select id="pl-cat">${CATS.map((c) => `<option${c === e.category ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
-      <label class="f" id="pl-evw">Event date and time <input type="datetime-local" id="pl-ev" value="${evVal}"></label>
-      <label class="f">📍 Where the route starts <small>(a place anyone can find)</small><input id="pl-start" maxlength="80" value="${v("startName", t ? (t.startName || "") : "")}" placeholder="e.g. Nyanya Junction, by the Total filling station"></label>
-      <label class="f">Area or address <small>(optional)</small><input id="pl-addr" maxlength="120" value="${v("address")}" placeholder="e.g. Off Karu-Jikwoyi Road, Karu, Nasarawa"></label>
+      <div id="pl-evw"><label class="f">Event starts <input type="datetime-local" id="pl-ev" value="${evVal}"></label>
+        <label class="f">Event ends <small>(only if it runs more than one day)</small><input type="datetime-local" id="pl-eve" value="${evEndVal}"></label>
+        <label class="f">Hosted by <small>(so guests can search your name)</small><input id="pl-host" maxlength="80" value="${v("host")}" placeholder="e.g. Sam &amp; Ada, or the Johnson family"></label></div>
+      <label class="f">📍 Where the route starts <small>(a place anyone can find)</small><input id="pl-start" maxlength="80" value="${v("startName", t ? (t.startName || "") : "")}" placeholder="e.g. Main Road junction, by the filling station"></label>
+      <label class="f">Area or address <small>(optional)</small><input id="pl-addr" maxlength="120" value="${v("address")}" placeholder="e.g. 12 Station Road, Downtown"></label>
       <label class="f" id="pl-hrsw">Opening hours <small>(optional)</small><input id="pl-hrs" maxlength="80" value="${v("hours")}" placeholder="e.g. Mon–Sat 8am–9pm"></label>
       <label class="f">Phone <small>(for visitors to call)</small><input id="pl-phone" inputmode="tel" maxlength="20" value="${v("phone")}" placeholder="0803 000 0000"></label>
       <label class="f">WhatsApp <small>(optional)</small><input id="pl-wa" inputmode="tel" maxlength="20" value="${v("whatsapp")}" placeholder="0803 000 0000"></label>
-      <label class="f">Note for visitors <small>(optional)</small><textarea id="pl-note" maxlength="1000" placeholder="e.g. Blue gate after the mosque. Ask for Mama Ngozi.">${v("note", t ? (t.note || "") : "")}</textarea></label>
+      <label class="f">Note for visitors <small>(optional)</small><textarea id="pl-note" maxlength="1000" placeholder="e.g. Blue gate after the church. Ask for Mary.">${v("note", t ? (t.note || "") : "")}</textarea></label>
       <div class="f" style="font-size:.88rem;font-weight:600">Photos <small style="font-weight:400">(up to 3: the gate, the building, a landmark)</small><div id="pl-photos"></div></div>
       <div class="f" style="font-size:.88rem;font-weight:600">🛣️ Starting points <small style="font-weight:400">(visitors choose where they're coming from)</small><div id="pl-routes"></div></div>
       <label class="chk"><input type="checkbox" id="pl-listed"> <span><b>🔎 Show in Find places</b><br><small id="pl-listedhint"></small></span></label>
@@ -125,10 +138,13 @@
       $("pl-catw").hidden = F.kind !== "business"; $("pl-hrsw").hidden = F.kind !== "business"; $("pl-evw").hidden = F.kind !== "event";
       if (F.kind === "event") F.plan = "event"; else if (F.plan === "event") F.plan = "month";
       $("pl-planw").innerHTML = F.kind === "event"
-        ? `<p class="note"><b>Price: ${esc(PRICES.event)}</b> for this event. The link works until 2 days after the event.</p>`
+        ? (() => { const s = Date.parse($("pl-ev").value) || 0, en = Date.parse($("pl-eve").value) || 0, wk = evWeeks(s, en), why = s ? evProblem(s, en) : "";
+            return `<p class="note"><b>Price: ${esc(evPrice(s, en))}</b>${wk > 1 ? ` for ${wk} weeks of event (${esc(IN.money(3000))} per week)` : " for this event"}. The link works until 2 days after the event ends.</p>
+              <p class="note">Events of up to 7 days cost ${esc(IN.money(3000))}. Pay up to 6 months before the event.</p>${why ? `<p class="note" style="color:var(--danger,#b3261e)">${esc(why)}</p>` : ""}`; })()
         : `<div class="plans"><button class="plan" data-plan="month"><b>${esc(PRICES.month)}</b><span>${PS.ready && !e.everPaid && F.pay === "paystack" ? "per month · first month " + esc(ngn(PS.launchMonth)) : "per month"}</span></button><button class="plan" data-plan="year"><b>${esc(PRICES.year)}</b><span>per year · 2 months free</span></button></div>`;
       $("pl-planw").querySelectorAll("[data-plan]").forEach((x) => { x.setAttribute("aria-pressed", String(x.dataset.plan === F.plan)); x.onclick = () => { F.plan = x.dataset.plan; paint(); }; });
-      const g = canGoogle();
+      const g0 = canGoogle(), multiWeek = F.kind === "event" && evWeeks(Date.parse($("pl-ev").value) || 0, Date.parse($("pl-eve").value) || 0) > 1;
+      const g = g0 && !multiWeek;   // Google Play's event product covers events of up to 7 days
       if (STORE) {
         F.pay = "google";
         $("pl-payw").innerHTML = `<div class="f" style="font-size:.88rem;font-weight:600">How you'll pay</div>
@@ -138,7 +154,7 @@
       if (!g) F.pay = "paystack";
       $("pl-payw").innerHTML = `<div class="f" style="font-size:.88rem;font-weight:600">How you'll pay</div>
         <div class="seg">${g ? `<button class="btn sm" data-pay="google">Google Play</button>` : ""}<button class="btn sm" data-pay="paystack">${PS.ready ? "Card, transfer or USSD" : "Paystack link"}</button></div>
-        <p class="note">${F.pay === "google" ? "You pay now in the app. The link goes live straight away." : PS.ready ? "You pay now on Paystack's secure page (card, bank transfer or USSD). The link goes live straight away." : "We email you a Paystack payment link (card, bank transfer or USSD) within a few hours. The link goes live once the payment is confirmed."}
+        <p class="note">${F.pay === "google" ? "You pay now in the app. The link goes live straight away." : PS.ready ? "You pay now on Paystack's secure page (" + IN.payWays() + "). The link goes live straight away. " + IN.chargeNote() : "We email you a Paystack payment link (" + IN.payWays() + ") within a few hours. The link goes live once the payment is confirmed."}
         🔒 WakaBack only takes payment in the app or through a Paystack link sent from wakabackapp@gmail.com. <a href="${SITE}terms.html" target="_blank" rel="noopener">Prices, terms and refunds</a></p>`;
       $("pl-payw").querySelectorAll("[data-pay]").forEach((x) => { x.setAttribute("aria-pressed", String(x.dataset.pay === F.pay)); x.onclick = () => { F.pay = x.dataset.pay; paint(); }; });
       }
@@ -174,7 +190,7 @@
       const skip = which === "more" && F.main.trip ? F.main.trip.id : null;
       const w = document.createElement("div"); w.className = "rt";
       w.innerHTML = `<label class="f">Choose the recorded trip<select id="pl-rtrip">${tripOpts(skip)}</select></label>
-        ${which === "more" ? `<label class="f">Where this route starts<input id="pl-rstart" maxlength="80" placeholder="e.g. AYA roundabout, or the motor park"></label>` : ""}<p class="err" id="pl-rerr"></p>`;
+        ${which === "more" ? `<label class="f">Where this route starts<input id="pl-rstart" maxlength="80" placeholder="e.g. the big roundabout, or the bus station"></label>` : ""}<p class="err" id="pl-rerr"></p>`;
       box.appendChild(w);
       const sel = $("pl-rtrip"), st = $("pl-rstart");
       const fill = () => { const tr = myTrips().find((x) => x.id === sel.value); if (st && tr && !st.value) st.value = tr.startName || ""; };
@@ -187,6 +203,21 @@
       }), btn("Cancel", "sm", paintRoutes)));
     }
     $("pl-listed").onchange = () => { F.listed = $("pl-listed").checked; };
+    $("pl-ev").onchange = () => paint(); $("pl-eve").onchange = () => paint();
+    // Same name already on WakaBack? Suggest adding the area so people can tell them apart (they can still keep the name).
+    let nameT = 0;
+    $("pl-name").oninput = () => { clearTimeout(nameT); nameT = setTimeout(sameNameTip, 700); };
+    async function sameNameTip() {
+      const tip = $("pl-nametip"); if (!tip) return;
+      const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const mine = norm($("pl-name").value); if (mine.length < 3) { tip.hidden = true; return; }
+      try { if (!FIND.list || Date.now() - FIND.at >= 5 * 60000) { FIND.list = await cloud().findPlaces(); FIND.at = Date.now(); } } catch (x) { return; }
+      const same = (FIND.list || []).filter((q) => norm(q.name) === mine && (!existing || q.id !== e.id));
+      if (!same.length) { tip.hidden = true; return; }
+      const where = same[0].address || same[0].startName || "";
+      tip.hidden = false;
+      tip.innerHTML = `💡 There's already a <b>${esc(same[0].name)}</b> on WakaBack${where ? " (" + esc(where) + ")" : ""}. Add your area to the name so people can tell you apart, e.g. <b>${esc($("pl-name").value.trim())}, ${esc(F.kind === "event" ? "City Hall" : "Downtown")}</b>. You can also keep the name.`;
+    }
     paystackReady().then(() => { if ($("pl-payw")) paint(); });
     $("pl-start").addEventListener("input", () => { const f = $("pl-routes").querySelector(".rt b"); if (f && !$("pl-rtrip")) f.textContent = "1. " + ($("pl-start").value.trim() || "Main start point"); });
     b.querySelectorAll("#pl-kind button").forEach((x) => (x.onclick = () => { F.kind = x.dataset.k; paint(); }));
@@ -196,12 +227,15 @@
       const name = $("pl-name").value.trim(), start = $("pl-start").value.trim();
       if (name.length < 2) return err("Type the name of your business or event.");
       if (!start) return err("Type where the route starts, so visitors can find it.");
-      let eventAt = 0; if (F.kind === "event") { eventAt = Date.parse($("pl-ev").value); if (!eventAt) return err("Choose the event date and time."); }
+      let eventAt = 0, eventEndAt = 0;
+      if (F.kind === "event") { eventAt = Date.parse($("pl-ev").value) || 0; eventEndAt = Date.parse($("pl-eve").value) || 0;
+        const why = evProblem(eventAt, eventEndAt); if (why) return err(why);
+        if (STORE && evWeeks(eventAt, eventEndAt) > 1) return err("In this app, event links cover events of up to 7 days. For longer events, use a business link."); }
       const phone = $("pl-phone").value.trim(), wa = $("pl-wa").value.trim();
       if (!phone && !wa) return err("Add a phone or WhatsApp number so visitors can reach you.");
       const data = { name, startName: start, address: $("pl-addr").value.trim(), phone, whatsapp: wa, note: $("pl-note").value.trim().slice(0, 1000),
         photos: F.photos, plan: F.plan, pay: F.pay, updatedAt: Date.now() };
-      if (F.kind === "business") { data.category = $("pl-cat").value; data.hours = $("pl-hrs").value.trim(); } else data.eventAt = eventAt;
+      if (F.kind === "business") { data.category = $("pl-cat").value; data.hours = $("pl-hrs").value.trim(); } else { data.eventAt = eventAt; data.eventEndAt = eventEndAt > eventAt ? eventEndAt : 0; data.host = $("pl-host").value.trim().slice(0, 80); }
       data.listed = $("pl-listed").checked;
       const enc = (tr, startName) => { const tt = Object.assign({}, tr, { startName, note: data.note, name }); delete tt.photos; delete tt.audio; return A().encodeTrip(tt, true); };
       try {
@@ -233,7 +267,7 @@
       s.appendChild(row(btn("See my links", "primary", () => openMine()), btn("Close", "", close))); return; }
     const b = show(`<h2>✓ Request sent</h2>
       <p class="note" style="color:var(--fg)"><b>${esc(name)}</b> is waiting for payment.</p>
-      <p class="note">We'll email you a Paystack payment link within a few hours (card, bank transfer or USSD). Your link goes live as soon as the payment is confirmed, and we'll email you when it does.</p>
+      <p class="note">We'll email you a Paystack payment link within a few hours (${IN.payWays()}). Your link goes live as soon as the payment is confirmed, and we'll email you when it does.</p>
       <p class="note">🔒 Only pay through a Paystack link sent from <b>wakabackapp@gmail.com</b>. WakaBack never asks for payment by phone call or from another number.</p>`);
     b.appendChild(row(btn("See my links", "primary", () => openMine()), btn("Close", "", close)));
   }
@@ -257,7 +291,7 @@
     if (app.NATIVE && app.WN && app.WN.openUrl) app.WN.openUrl({ url: r.url }).catch(() => window.open(r.url, "_blank"));
     else { location.href = r.url; return; }
     const w = show(`<h2>Pay ${esc(r.amountText)} on Paystack</h2>
-      <p class="note" style="color:var(--fg)">Paystack's secure page has opened. Pay by card, bank transfer or USSD, then come back to WakaBack.</p>
+      <p class="note" style="color:var(--fg)">Paystack's secure page has opened. Pay by ${IN.payWays()}, then come back to WakaBack. ${IN.chargeNote()}</p>
       <p class="note">Your link goes live by itself as soon as Paystack confirms the payment.</p><p class="note" id="pl-paymsg"></p>`);
     w.appendChild(row(btn("I've paid, check now", "primary", () => checkPaid(true)), btn("Open Paystack again", "", () => app.WN.openUrl({ url: r.url }).catch(() => {})), btn("Later", "", close)));
   }
@@ -323,11 +357,14 @@
   }
 
   // ---------- my links ----------
+  const GRACE = 3 * 86400000;   // business links keep working 3 days after the end date (same as the server)
+  const openUntil = (p) => (p.paidUntil || 0) + (p.kind === "business" ? GRACE : 0);
   function statusOf(p) {
     const now = Date.now();
+    if (p.status === "active" && p.paidUntil <= now && openUntil(p) > now) return ["grace", "Ended " + day(p.paidUntil) + ": still working until " + day(openUntil(p)) + ". Renew now"];
     if (p.status === "active" && p.paidUntil > now) return ["live", "Live" + (p.kind === "event" ? " until " + day(p.paidUntil) : " · paid until " + day(p.paidUntil))];
     if (p.status === "rejected") return ["bad", "Needs a change" + (p.rejectReason ? ": " + p.rejectReason : "")];
-    if (p.status === "expired" || (p.status === "active" && p.paidUntil <= now)) return ["bad", "Ended " + (p.paidUntil ? day(p.paidUntil) : "")];
+    if (p.status === "expired" || (p.status === "active" && openUntil(p) <= now)) return ["bad", "Ended " + (p.paidUntil ? day(p.paidUntil) : "")];
     return ["wait", p.pay === "google" ? "Waiting for Google Play payment" : PS.ready ? "Waiting for payment" : "Waiting for payment (Paystack link by email)"];
   }
   async function openMine(msg) {
@@ -346,16 +383,17 @@
       const [cls, label] = statusOf(p);
       const c = document.createElement("div"); c.className = "pc";
       c.innerHTML = `<div><b>${esc(p.name)}</b> <span class="chip2 ${cls}">${esc(label)}</span></div>
-        <div class="note">${p.kind === "event" ? "🎉 Event" + (p.eventAt ? " · " + esc(when(p.eventAt)) : "") : "🏢 " + esc(p.category || "Business")} · ${esc(p.kind === "event" ? PRICES.event : PRICES[p.plan] + (p.plan === "year" ? "/year" : "/month"))}${(p.more || []).length ? " · " + (1 + p.more.length) + " starting points" : ""}${p.hidden ? " · hidden from Find places" : (p.listed === false || (p.listed === undefined && p.kind === "event")) ? "" : " · 🔎 in Find places"}</div>
+        <div class="note">${p.kind === "event" ? "🎉 Event" + (p.eventAt ? " · " + esc(when(p.eventAt)) : "") : "🏢 " + esc(p.category || "Business")} · ${esc(p.kind === "event" ? evText(p) : PRICES[p.plan] + (p.plan === "year" ? "/year" : "/month"))}${(p.more || []).length ? " · " + (1 + p.more.length) + " starting points" : ""}${p.hidden ? " · hidden from Find places" : (p.listed === false || (p.listed === undefined && p.kind === "event")) ? "" : " · 🔎 in Find places"}</div>
         ${stats[p.id] ? `<div class="vnum">👀 <b>${stats[p.id].week.o}</b> opened · 🧭 <b>${stats[p.id].week.g}</b> used Guide me there <small>(last 7 days)</small><br><small>Since the start: ${stats[p.id].total.o} opened, ${stats[p.id].total.g} guided</small></div>` : ""}`;
-      const live = cls === "live";
+      const live = cls === "live" || cls === "grace";
       c.appendChild(row(
         live ? btn("Share link", "sm primary", () => A().openText("Share your link", "Send it on WhatsApp, Instagram, your Google profile or invitations.", shareText(p))) : null,
         live ? btn("Copy link", "sm", async (ev) => { try { await navigator.clipboard.writeText(linkOf(p.id)); ev.target.textContent = "Copied ✓"; } catch (e) { prompt("Copy this link:", linkOf(p.id)); } }) : null,
+        live ? btn("🖼️ Poster", "sm primary", () => openPoster(p)) : null,
         live ? btn("QR code", "sm", () => openQR(p)) : null,
         btn("Preview", "sm", () => openPlace(p.id, true)),
         btn("Edit", "sm", () => openCreate(null, p)),
-        cls === "wait" ? btn(STORE || PS.ready ? "Pay now" : "How to pay", "sm primary", () => renew(p)) : (p.kind === "business" && cls !== "wait") ? btn("Renew", "sm", () => renew(p)) : null,
+        cls === "grace" ? btn("Renew now", "sm primary", () => renew(p)) : cls === "wait" ? btn(STORE || PS.ready ? "Pay now" : "How to pay", "sm primary", () => renew(p)) : (p.kind === "business" && cls !== "wait") ? btn("Renew", "sm", () => renew(p)) : null,
         btn("Delete", "sm danger", async (ev) => { if (ev.target.dataset.sure !== "1") { ev.target.dataset.sure = "1"; ev.target.textContent = "Tap again to delete"; return; }
           try { await cloud().placeDelete(p.id); openMine("Deleted."); } catch (e) { ev.target.textContent = "Couldn't delete"; } })));
       box.appendChild(c);
@@ -367,7 +405,7 @@
     if (STORE) {
       const ev = p.kind === "event";
       const s = show(`<h2>${p.status === "pending" ? "Pay for" : "Renew"} ${esc(p.name)}</h2>
-        <p class="note">${ev ? esc(PRICES.event) + " for this event." : esc(PRICES.month) + " per month, or " + esc(PRICES.year) + " per year."} You pay through ${storeName()}.</p>
+        <p class="note">${ev ? esc(evText(p)) + " for this event." : esc(PRICES.month) + " per month, or " + esc(PRICES.year) + " per year."} You pay through ${storeName()}.</p>
         ${g ? "" : `<p class="note">${storeName()} payments aren't ready on this phone yet. Check your internet and try again in a minute.</p>`}`);
       s.appendChild(row(
         g ? btn("Pay with " + storeName(), "primary", async () => { try { await cloud().placeUpdate(p.id, { pay: "google" }); } catch (e) {} payGoogle(p.id, p.kind, ev ? "event" : p.plan); }) : btn("Try again", "primary", () => renew(p)),
@@ -377,19 +415,19 @@
     if (PS.ready) {
       const first = !p.everPaid, ev = p.kind === "event";
       const b2 = show(`<h2>${p.status === "pending" ? "Pay for" : "Renew"} ${esc(p.name)}</h2>
-        <p class="note" style="color:var(--fg)">Pay by card, bank transfer or USSD on Paystack's secure page. Your link goes live straight away.</p>
+        <p class="note" style="color:var(--fg)">Pay by ${IN.payWays()} on Paystack's secure page. ${IN.chargeNote()} Your link goes live straight away.</p>
         <p class="note">By paying you agree to WakaBack's <a href="${SITE}terms.html" target="_blank" rel="noopener">terms and refund policy</a>.</p>
         ${!ev && p.status === "active" && p.paidUntil > Date.now() ? `<p class="note">The new time is added to the ${esc(day(p.paidUntil))} end date.</p>` : ""}`);
       b2.appendChild(row(
-        ev ? btn("Pay " + PRICES.event.replace(" per event", ""), "primary", () => payPaystack(p.id, "event"))
+        ev ? btn("Pay " + evText(p), "primary", () => payPaystack(p.id, "event"))
            : btn("Pay " + ngn(first ? PS.launchMonth : 3000) + (first ? " (first month)" : " · 1 month"), "primary", () => payPaystack(p.id, "month")),
-        ev ? null : btn("Pay ₦30,000 · 1 year", "", () => payPaystack(p.id, "year")),
+        ev ? null : btn("Pay " + ngn(30000) + " · 1 year", "", () => payPaystack(p.id, "year")),
         g ? btn("Google Play", "", async () => { try { await cloud().placeUpdate(p.id, { pay: "google" }); } catch (e) {} payGoogle(p.id, p.kind, ev ? "event" : p.plan); }) : null,
         btn("Back", "", () => openMine())));
       return;
     }
     const b = show(`<h2>${p.status === "pending" ? "Pay for" : "Renew"} ${esc(p.name)}</h2>
-      <p class="note">${p.kind === "event" ? esc(PRICES.event) + " for this event." : esc(PRICES.month) + " per month, or " + esc(PRICES.year) + " per year."}</p>
+      <p class="note">${p.kind === "event" ? esc(evText(p)) + " for this event." : esc(PRICES.month) + " per month, or " + esc(PRICES.year) + " per year."}</p>
       <p class="note">🔒 Pay only in the app or through a Paystack link sent from wakabackapp@gmail.com.</p>`);
     b.appendChild(row(
       g ? btn("Pay with Google Play", "primary", async () => { try { await cloud().placeUpdate(p.id, { pay: "google" }); } catch (e) {} payGoogle(p.id, p.kind, p.plan === "event" ? "event" : p.plan); }) : null,
@@ -423,6 +461,29 @@
     fit("Works without data after it opens", 24, "400", y, W - 60);
     g.fillStyle = "#1e6b45"; g.font = "800 30px system-ui, Arial, sans-serif"; g.fillText("WakaBack", W / 2, c.height - 34);
     return c;
+  }
+  // A ready-made poster (photo, name, big QR code, start point, contacts) for WhatsApp status, Instagram, flyers and printing.
+  async function openPoster(p) {
+    if (!window.WBPoster || !window.qrcode) return alertBox("Update WakaBack to make posters.");
+    show(`<h2>Making your poster…</h2><p class="note">One moment.</p>`);
+    let url;
+    try { url = (await window.WBPoster.make(p, linkOf(p.id))).toDataURL("image/jpeg", 0.9); }
+    catch (e) { return show(`<h2>Couldn't make the poster</h2><p class="note">${esc((e && e.message) || "Try again.")}</p>`).appendChild(row(btn("Back", "", () => openMine()))); }
+    const b = show(`<h2>Your poster</h2>
+      <img src="${url}" alt="Poster for ${esc(p.name)} with QR code" style="width:100%;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25)">
+      <p class="note">Post it on WhatsApp status, Instagram and Facebook, print it for your ${p.kind === "event" ? "invitation cards, programmes and the venue gate" : "shop door, flyers and signboard"}. Anyone who scans the QR code gets voice directions to you.</p>
+      <p class="note" id="pl-pmsg"></p>`);
+    const name = "WakaBack-poster-" + String(p.name).replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40) + ".jpg";
+    const app = A();
+    b.appendChild(row(
+      btn(app.NATIVE ? "Share or save poster" : "Download poster", "primary", () => {
+        if (app.NATIVE && app.WN && app.WN.shareImage) {
+          app.WN.shareImage({ data: url.split(",")[1], name, mime: "image/jpeg" }).then((r) => { if (r && r.saved) $("pl-pmsg").textContent = "Saved in your Pictures (WakaBack folder)."; })
+            .catch(() => { $("pl-pmsg").textContent = "Couldn't share it on this phone. Take a screenshot of the poster instead."; });
+        } else { const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+      }),
+      btn("Share link", "", () => A().openText("Share your link", "Send it with the poster on WhatsApp, Instagram or Facebook.", shareText(p))),
+      btn("Back", "", () => openMine())));
   }
   function openQR(p) {
     if (!window.qrcode) return alertBox("Update WakaBack to make QR codes.");
@@ -459,12 +520,12 @@
     const photos = A().photosOf({ photos: p.photos }).slice(0, 3);
     const tel = (n) => String(n || "").replace(/[^\d+]/g, "");
     const wa = (n) => { let d = tel(n).replace(/^\+/, ""); if (/^0\d{10}$/.test(d)) d = "234" + d.slice(1); return d; };
-    const active = p.status === "active" && p.paidUntil > Date.now();
+    const active = p.status === "active" && openUntil(p) > Date.now();
     const body = show(`${preview && !active ? `<p class="chip2 wait" style="align-self:flex-start">Preview: visitors can't open it until it's live</p>` : ""}
       ${photos.length ? `<div class="hero">${photos.map((s, i) => `<img src="${s}" alt="Photo ${i + 1}" data-i="${i}">`).join("")}</div>` : ""}
       <h2>${esc(p.name)}</h2>
       <div class="ok">✓ Checked by WakaBack</div>
-      <p class="note">${p.kind === "event" ? "🎉 " + (p.eventAt ? esc(when(p.eventAt)) : "Event") : "🏢 " + esc(p.category || "")}${p.hours ? " · " + esc(p.hours) : ""}</p>
+      <p class="note">${p.kind === "event" ? "🎉 " + (p.eventAt ? esc(when(p.eventAt)) + (p.eventEndAt > p.eventAt ? " to " + esc(day(p.eventEndAt)) : "") : "Event") + (p.host ? " · Hosted by " + esc(p.host) : "") : "🏢 " + esc(p.category || "")}${p.hours ? " · " + esc(p.hours) : ""}</p>
       ${p.address ? `<p class="note">${esc(p.address)}</p>` : ""}
       ${routes.length > 1 ? `<div class="f" style="font-size:.88rem;font-weight:600">Where are you coming from?</div><div class="from" id="pl-from">${routes.map((r, i) => `<button type="button" class="btn sm" data-i="${i}" aria-pressed="${i === 0}">${esc(r.startName || "Start " + (i + 1))}</button>`).join("")}</div>` : ""}
       <p class="note" style="color:var(--fg)">📍 <b>Start from:</b> <span id="pl-startnm">${esc(p.startName || "the start of the route")}</span></p>
@@ -502,7 +563,7 @@
       <ol class="steps"><li>Get WakaBack${A().NATIVE ? "" : " (free)"} and create a free account.</li>
       <li>Walk or drive from a junction or landmark people know to your gate, with <b>Start recording</b> on.</li>
       <li>On <b>Trips</b>, tap <b>🏢 Business link</b> on that trip. Add photos, phone and opening hours${""}.</li>
-      <li>Pay ${esc(PRICES.month)} a month, ${esc(PRICES.year)} a year, or ${esc(PRICES.event)} for one event. Then share your link and QR code.</li></ol>`);
+      <li>Pay ${esc(PRICES.month)} a month, ${esc(PRICES.year)} a year, or ${esc(IN.money(3000))} for an event (each week of a longer event is ${esc(IN.money(3000))}). Then share your link and QR code.</li></ol>`);
     b.appendChild(row(
       A().NATIVE ? btn("Start recording", "primary", () => { close(); A().setTab("record"); }) : btn(APP_URL ? "Get the free app" : "Open WakaBack", "primary", () => { if (APP_URL) window.open(APP_URL, "_blank", "noopener"); else { close(); A().setTab("record"); } }),
       btn("Close", "", close)));
@@ -538,8 +599,8 @@
   }
 
   // ---------- Find places ----------
-  const TYPES = [["All", null], ["🍲 Food", ["Restaurant or food"]], ["🏨 Hotels", ["Hotel or guest house"]], ["🛍️ Shops", ["Shop or market stall"]],
-    ["⛪ Church / Mosque", ["Church", "Mosque"]], ["🏥 Health", ["Clinic or hospital"]], ["🎉 Events", "event"], ["🔧 Mechanics", ["Workshop or mechanic"]], ["🏫 Schools", ["School"]]];
+  const TYPES = [["All", null], ["🎉 Events", "event"], ["🍲 Food", ["Restaurant or food"]], ["🏨 Hotels", ["Hotel or guest house"]], ["🛍️ Shops", ["Shop or market stall"]],
+    ["⛪ Church / Mosque", ["Church", "Mosque"]], ["🏥 Health", ["Clinic or hospital"]], ["🔧 Mechanics", ["Workshop or mechanic"]], ["🏫 Schools", ["School"]]];
   let FIND = { list: null, at: 0, type: 0, q: "", me: null };
   function km(a, b) { const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r;
     const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
@@ -554,7 +615,7 @@
   async function openFind() {
     if (!enabled()) return alertBox("Find places is coming soon.");
     const b = show(`<h2>🔎 Find places</h2>
-      <input id="fp-q" type="search" placeholder="Search: name, type or area" autocomplete="off" value="${esc(FIND.q)}" aria-label="Search places">
+      <input id="fp-q" type="search" placeholder="Search: name, host, type or area" autocomplete="off" value="${esc(FIND.q)}" aria-label="Search places">
       <div class="types" id="fp-types">${TYPES.map((t, i) => `<button type="button" class="btn sm" data-i="${i}" aria-pressed="${i === FIND.type}">${esc(t[0])}</button>`).join("")}</div>
       <p class="note" id="fp-msg">Loading places…</p><div id="fp-list"></div>`);
     b.appendChild(row(btn("Close", "", close)));
@@ -563,17 +624,18 @@
       if (!FIND.list) return;
       const q = FIND.q.toLowerCase().trim(), ty = TYPES[FIND.type][1];
       let L = FIND.list.filter((p) => (!ty || (ty === "event" ? p.kind === "event" || p.category === "Event centre" : ty.includes(p.category)))
-        && (!q || [p.name, p.category, p.address, p.startName, p.kind === "event" ? "event" : ""].join(" ").toLowerCase().includes(q)));
+        && (!q || [p.name, p.category, p.address, p.startName, p.host, p.kind === "event" ? "event" : ""].join(" ").toLowerCase().includes(q)));
       L.forEach((p) => { p.km = FIND.me && p.at ? km(FIND.me, p.at) : null; });
-      L.sort((x, y) => (x.km == null ? 1e9 : x.km) - (y.km == null ? 1e9 : y.km) || x.name.localeCompare(y.name));
+      if (ty === "event") L.sort((x, y) => (x.kind === "event" ? x.eventAt || 0 : 9e15) - (y.kind === "event" ? y.eventAt || 0 : 9e15));   // events: soonest first
+      else L.sort((x, y) => (x.km == null ? 1e9 : x.km) - (y.km == null ? 1e9 : y.km) || x.name.localeCompare(y.name));
       msg.innerHTML = !FIND.list.length ? "No places yet. Businesses appear here when they get a WakaBack link."
         : !L.length ? "Nothing found. Try another word or type."
-        : (FIND.me ? "Nearest first." : "Turn on location to see the nearest first.") + ` ${L.length} place${L.length === 1 ? "" : "s"}.`;
+        : (ty === "event" ? "Upcoming events, soonest first. Search the event or the host's name." : FIND.me ? "Nearest first." : "Turn on location to see the nearest first.") + ` ${L.length} ${ty === "event" ? "found" : "place" + (L.length === 1 ? "" : "s")}.`;
       box.innerHTML = "";
       L.slice(0, 60).forEach((p) => {
         const r = document.createElement("button"); r.type = "button"; r.className = "fp";
         r.innerHTML = `${p.thumb && /^data:image\/jpeg;base64,/.test(p.thumb) ? `<img src="${p.thumb}" alt="">` : `<span class="fpi">${p.kind === "event" ? "🎉" : "🏢"}</span>`}
-          <span class="fpt"><b>${esc(p.name)}</b><small>${esc(p.kind === "event" ? (p.eventAt ? when(p.eventAt) : "Event") : p.category)}${p.address ? " · " + esc(p.address) : ""}</small></span>
+          <span class="fpt"><b>${esc(p.name)}</b><small>${esc(p.kind === "event" ? (p.eventAt ? when(p.eventAt) : "Event") + (p.host ? " · Hosted by " + p.host : "") : p.category)}${p.address ? " · " + esc(p.address) : ""}</small></span>
           ${p.km != null ? `<span class="fpd">${p.km < 1 ? Math.max(50, Math.round(p.km * 20) * 50) + " m" : (p.km < 10 ? p.km.toFixed(1) : Math.round(p.km)) + " km"}</span>` : ""}`;
         r.onclick = () => openPlace(p.id, false, true);
         box.appendChild(r);

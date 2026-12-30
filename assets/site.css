@@ -33,7 +33,7 @@ p{margin:0 0 1em}
 .nav a[aria-current=page]{color:var(--green)}
 .nav .btn{margin-left:6px}
 .menu{display:none;margin-left:auto;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:600 .95rem var(--body);color:var(--ink)}
-@media (max-width:820px){
+@media (max-width:1080px){
   .menu{display:block}
   .nav{display:none;position:absolute;left:0;right:0;top:66px;background:var(--paper);flex-direction:column;align-items:stretch;padding:8px 22px 18px;border-bottom:1px solid var(--line);margin:0}
   .nav.open{display:flex}
@@ -313,3 +313,11 @@ p.bad b{color:#a93226}
 .jlist .jprem .tag{margin:0 6px 0 0}
 .propgrid>*,.jgrid>*{min-width:0}
 @media (max-width:900px){.prop .propgrid,.jgrid{grid-template-columns:1fr;gap:34px}}
+
+.pros{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.prosgrid{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:start}
+.docshot{margin:0;position:sticky;top:96px}
+.docshot img{border-radius:10px;box-shadow:0 30px 60px -30px rgba(16,36,27,.45),0 0 0 1px var(--line);transform:rotate(1.5deg)}
+.docshot figcaption{font-size:.95rem;color:var(--ink2);margin-top:14px;text-align:center}
+.prosgrid>*{min-width:0}
+@media (max-width:900px){.prosgrid{grid-template-columns:1fr;gap:34px}.docshot{position:static;max-width:420px;margin:0 auto}}
