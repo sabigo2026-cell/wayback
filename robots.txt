@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /place-manager.html
+Disallow: /ad-manager.html
+Disallow: /vault-reset.html
+
+Sitemap: https://wakaback.app/sitemap.xml

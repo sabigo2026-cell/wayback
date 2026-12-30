@@ -1,0 +1,18 @@
+# WakaBack
+
+> WakaBack is a free phone app and web app that records the way you go and then talks you back along the same path, turn by turn, even with no mobile data. It also has an SOS button that prepares a message with your location to send by SMS or WhatsApp, and paid direction links for businesses and events. Made by Sabigo Connect Technologies, Nigeria. Works worldwide wherever GPS works.
+
+- Open the web app: https://wakaback.app/app/
+- How it works and features: https://wakaback.app/
+- Business and event links (₦3,000 a month for a business, launch first month ₦1,500, ₦30,000 a year; ₦3,000 once for an event): https://wakaback.app/business.html
+- Terms, prices and refunds: https://wakaback.app/terms.html
+- Privacy (trips stay on the phone; location data is never sold): https://wakaback.app/privacy.html
+- Contact: wakabackapp@gmail.com
+
+## Guides
+- [Bought land or a house far away? Make sure you and your family can always find it](https://wakaback.app/blog/find-your-land-or-property-again.html): Plots in the bush, houses in the village and property bought from abroad are easy to lose track of. Here is how to save the way there, even when an agent does the visit for you.
+- [How to give wedding guests directions without picking 50 calls](https://wakaback.app/blog/wedding-guest-directions.html): A simple plan to get every guest to your wedding, burial or party venue on time, from any direction, without you or your family on the phone all morning.
+- [Never get lost in a big market or new estate again](https://wakaback.app/blog/never-get-lost-in-a-new-estate-or-market.html): Big markets, new estates and large campuses all look the same after the third turn. Here is how to find your way in, and back out, every time.
+- [What to do if you get lost at night](https://wakaback.app/blog/lost-at-night-what-to-do.html): Calm, practical steps for when you are lost after dark: where to stand, who to call, how to share your location, and how to find your way back.
+- [How to help customers find your shop when Google Maps gets it wrong](https://wakaback.app/blog/help-customers-find-your-shop.html): If customers keep calling for directions or giving up halfway, your location is costing you sales. Here is how to make your business easy to reach.
+- [How to share your location in an emergency, even with little or no data](https://wakaback.app/blog/share-location-emergency-low-data.html): Location sharing apps need data. Here is how to send your exact location by plain SMS, what to include in the message, and how to set it up before you need it.
