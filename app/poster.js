@@ -90,7 +90,11 @@
 
     // name and details
     let y = 830;
-    const nm = wrapFit(g, p.name, W - 120, 96, 52, "800", HEAD, 2);
+    const FOOT = H - 160; // keep clear of the footer band
+    const nDet = (ev && p.host ? 1 : 0) + (p.startName ? 1 : 0) + (p.address ? 1 : 0) + ((p.phone || p.whatsapp) ? 1 : 0);
+    const need = 22 + (ev || p.category || p.hours ? 62 : 0) + Math.min(3, nDet) * 50;
+    let nm = wrapFit(g, p.name, W - 120, 96, 52, "800", HEAD, 2);
+    if (y + nm.lines.length * nm.size * 1.02 + need > FOOT) nm = wrapFit(g, p.name, W - 120, Math.max(52, Math.floor((FOOT - y - need) / (nm.lines.length * 1.02))), 52, "800", HEAD, 2);
     g.fillStyle = C.white; g.textBaseline = "alphabetic";
     nm.lines.forEach((l) => { g.font = "800 " + nm.size + "px " + HEAD; g.fillText(l, 60, y + nm.size * 0.8); y += nm.size * 1.02; });
     y += 22;
@@ -103,13 +107,15 @@
     if (p.address) lines.push(["🏠", p.address]);
     const tel = p.phone || p.whatsapp; if (tel) lines.push(["📞", (p.phone ? p.phone : "") + (p.whatsapp && p.whatsapp !== p.phone ? (p.phone ? "   WhatsApp " : "WhatsApp ") + p.whatsapp : "")]);
     g.fillStyle = "#e3ece6";
-    for (const [ic, t] of lines.slice(0, 3)) { g.font = "30px " + BODY; g.fillText(ic, 60, y + 28); fitFont(g, t, W - 180, 32, 22, "500", BODY); g.fillText(t, 110, y + 28); y += 50; }
+    for (const [ic, t] of lines.slice(0, 3)) { if (y + 40 > FOOT) break; g.font = "30px " + BODY; g.fillText(ic, 60, y + 28); fitFont(g, t, W - 180, 32, 22, "500", BODY); g.fillText(t, 110, y + 28); y += 50; }
 
     // footer: what WakaBack does, and the link
-    g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(0, H - 110, W, 110);
-    g.fillStyle = C.white; g.font = "700 30px " + BODY; g.fillText("Voice directions to the gate, even with no data", 60, H - 62);
+    g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(0, H - 150, W, 150);
+    g.fillStyle = C.white; g.font = "700 30px " + BODY; g.fillText("Voice directions to the gate, even with no data", 60, H - 104);
     g.fillStyle = C.mist; g.font = "500 24px " + BODY; const short = String(link).replace(/^https?:\/\//, "");
-    fitFont(g, short, W - 120, 24, 16, "500", BODY); g.fillText(short, 60, H - 26);
+    fitFont(g, short, W - 120, 24, 16, "500", BODY); g.fillText(short, 60, H - 68);
+    // invite whoever sees the poster to make their own
+    g.fillStyle = C.amber; g.font = "700 26px " + BODY; g.fillText("Get your own directions link and QR code at wakaback.app", 60, H - 28);
     return c;
   }
   window.WBPoster = { make };
